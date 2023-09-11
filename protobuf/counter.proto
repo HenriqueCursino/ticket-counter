@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+option csharp_namespace = "ticket-counter.services";
+option go_package="pkg/pb";
+
+import "counter_messages.proto";
+
+service CounterService {
+  rpc Reserve (CountRequest) returns (CountResponse) {}
+  rpc Sell (CountRequest) returns (CountResponse) {}
+  rpc Release (CountRequest) returns (CountResponse) {}
+  rpc Load (LoadLotRequest) returns (Lot) {}
+  rpc Open (ToggleKeyRequest) returns (ToggleKeyResponse){}
+  rpc Close (ToggleKeyRequest) returns (ToggleKeyResponse) {}
+  rpc Increase (LotQuantity) returns (LotQuantity) {}
+}
+
