@@ -5,10 +5,10 @@ import (
 	"errors"
 	"log"
 	"strconv"
-	"ticket-counter/config"
 	"ticket-counter/pkg/concurrent/mutex"
 	"ticket-counter/pkg/model"
 	"ticket-counter/pkg/support"
+	support2 "ticket-counter/support"
 )
 
 const (
@@ -45,24 +45,17 @@ func (c *counterServiceImpl) Get(key string) (*model.Lot, error) {
 	return &lot, err
 }
 
-func (c *counterServiceImpl) lock(key string) (string, error) {
+func (c *counterServiceImpl) lock(key string) mutex.Mutex {
 	log.Printf("Locking key %s", key)
-
-	locking := mutex.NewMutex()
-	lock, err := locking.Lock(key)
-	if err != nil {
-		return "", err
-	}
-
-	return lock, err
-
+	locking := mutex.NewMutex(key)
+	return locking
 }
 
-func (c *counterServiceImpl) releaseLock(key, token string) (bool, error) {
-	log.Printf("releasing lock for key %s", key)
-	log.Printf("executing unlock (release lock) for reserve in key %s", key)
-	err := mutex.NewMutex().Release(key, token)
+func (c *counterServiceImpl) releaseLock(m mutex.Mutex) (bool, error) {
+
+	err := m.Release()
 	if err != nil {
+		log.Printf("error trying to release the lock: %s", err.Error())
 		return false, err
 	}
 	return true, nil
@@ -72,10 +65,19 @@ func (c *counterServiceImpl) releaseLock(key, token string) (bool, error) {
 func (c *counterServiceImpl) Reserve(key string, quantity int64) (int64, error) {
 
 	log.Printf("[BEGIN] Reserve(%s, %d)", key, quantity)
-	if token, err := c.lock(key); err != nil {
+	locking := mutex.NewMutex(key)
+
+	if err := locking.Lock(); err != nil {
 		log.Printf("error trying to get lock for key %s: %s", key, err.Error())
 		return ERROR_CONST, err
 	} else {
+		defer func(locking mutex.Mutex) {
+			err := locking.Release()
+			if err != nil {
+				log.Printf("error trying to release lock: %s", err)
+			}
+		}(locking)
+
 		log.Printf("getting AVAILABLE count for key %s", key)
 		get, err := c.redisClient.HMGet(key, AVAILABLE_KEY)
 		if err != nil {
@@ -89,31 +91,25 @@ func (c *counterServiceImpl) Reserve(key string, quantity int64) (int64, error) 
 			res := c.redisClient.Incr(key, AVAILABLE_KEY, -1*quantity)
 			c.redisClient.Incr(key, RESERVED_KEY, quantity)
 			log.Printf("%d reserved. Returning quantity: %d", quantity, res)
-			_, errRelease := c.releaseLock(key, token)
-			if errRelease != nil {
-				log.Printf("warn: error trying to release lock for key %s: %s", key, errRelease.Error())
-				return res, nil
-			}
 			return res, nil
 		} else {
 			log.Printf("not enough tickets available for key %s", key)
 			return ERROR_CONST, errors.New("error trying to reserve: not enough tickets available in this lot")
 		}
-
 	}
-
 }
 
 func (c *counterServiceImpl) Sell(key string, quantity int64) (int64, error) {
-	if token, err := c.lock(key); err != nil {
+	m := mutex.NewMutex(key)
+	if err := m.Lock(); err != nil {
 		return ERROR_CONST, err
 	} else {
-		defer func(c *counterServiceImpl, key string) {
-			_, err := c.releaseLock(key, token)
+		defer func(m mutex.Mutex) {
+			err := m.Release()
 			if err != nil {
 				log.Printf("error trying to release lock: %s", err.Error())
 			}
-		}(c, key)
+		}(m)
 
 		get, err := c.redisClient.HMGet(key, RESERVED_KEY)
 		if err != nil {
@@ -145,15 +141,16 @@ func (c *counterServiceImpl) Close(key string) error {
 }
 
 func (c *counterServiceImpl) Release(key string, quantity int64) (int64, error) {
-	if token, err := c.lock(key); err != nil {
+	m := mutex.NewMutex(key)
+	if err := m.Lock(); err != nil {
 		return ERROR_CONST, err
 	} else {
-		defer func(c *counterServiceImpl, key string) {
-			_, err := c.releaseLock(key, token)
+		defer func(m mutex.Mutex) {
+			err := m.Release()
 			if err != nil {
 				log.Printf("error trying to release lock: %s", err.Error())
 			}
-		}(c, key)
+		}(m)
 
 		get, err := c.redisClient.HMGet(key, AVAILABLE_KEY)
 		if err != nil {
@@ -194,6 +191,6 @@ func (c *counterServiceImpl) Increase(key string, byQtd int64) {
 }
 
 func NewTicketCounterService() (CounterService, error) {
-	return &counterServiceImpl{redisClient: config.NewRedisClient(),
+	return &counterServiceImpl{redisClient: support2.NewRedisClient(),
 		ctx: context.Background()}, nil
 }

@@ -1,0 +1,195 @@
+package service
+
+import (
+	"errors"
+	"fmt"
+	"log"
+	"ticket-counter/pkg/api/requests"
+	"ticket-counter/pkg/model"
+	"time"
+)
+
+type OrderService interface {
+	PlaceOrder(order requests.Order) error
+	PayedForOrder(orderId string) error
+	CancelOrder(orderId string) error
+}
+
+type orderService struct {
+	counter   CounterService
+	orderRepo model.OrderRepository
+}
+
+func (o *orderService) toModelItem(items []requests.Item, orderId, status string) []model.OrderItem {
+	var resp = make([]model.OrderItem, 0)
+	for _, v := range items {
+		m := model.OrderItem{
+			Id:       v.LotId,
+			OrderId:  orderId,
+			Quantity: v.Quantity,
+			Status:   status,
+		}
+
+		resp = append(resp, m)
+	}
+
+	return resp
+}
+
+func (o *orderService) PlaceOrder(order requests.Order) error {
+	m := model.Order{
+		Id:        order.SessionId,
+		Timestamp: time.Now().UnixNano(),
+		Status:    model.CHECKING_AVAILABILITY,
+	}
+
+	if err := o.orderRepo.Save(&m, o.toModelItem(order.Items, m.Id, m.Status)); err != nil {
+		return err
+	}
+
+	log.Printf("trying to reserve tickets...")
+	items, errGetItems := o.orderRepo.GetItems(order.SessionId)
+	if errGetItems != nil {
+		return errGetItems
+	}
+	for _, item := range items {
+		log.Printf("reserving %d tickets from lot %s for order %s", item.Quantity, item.Id, item.OrderId)
+		_, err := o.counter.Reserve(item.Id, item.Quantity)
+		if err != nil {
+			errUpate := o.orderRepo.UpdateItemKey(item.OrderId, item.Id, "status", model.NOT_AVAILABLE)
+			if errUpate != nil {
+				log.Printf("error updating status to %s for item %s and order %s", model.NOT_AVAILABLE, item.Id, item.OrderId)
+				continue
+			}
+
+		} else {
+			errUpdate := o.orderRepo.UpdateItemKey(item.OrderId, item.Id, "status", model.RESERVED)
+			if errUpdate != nil {
+				return errUpdate
+			}
+		}
+	}
+	if val, errCheck := o.check(order.SessionId); errCheck != nil {
+		return errCheck
+	} else if val {
+		_, err := o.orderRepo.UpdateOrderKey(order.SessionId, "status", model.AWAITING_PAYMENT)
+		if err != nil {
+			return err
+		}
+	} else {
+		return o.CancelOrder(order.SessionId)
+	}
+
+	return nil
+}
+
+func (o *orderService) check(orderId string) (bool, error) {
+	items, err := o.orderRepo.GetItems(orderId)
+	if err != nil {
+		return false, err
+	}
+
+	for _, item := range items {
+		if item.Status != model.RESERVED {
+			return false, nil
+		}
+	}
+
+	return true, nil
+
+}
+
+func (o *orderService) PayedForOrder(orderId string) error {
+	log.Printf("[BEGIN] paid order %s", orderId)
+
+	order, errGetOrder := o.orderRepo.GetOrder(orderId)
+	if errGetOrder != nil {
+		log.Printf("error trying to get order %s: %s", orderId, errGetOrder.Error())
+		return errGetOrder
+	}
+
+	if order.Status == model.AWAITING_PAYMENT {
+
+		log.Printf("setting status to PAID")
+		_, err := o.orderRepo.UpdateOrderKey(orderId, "status", model.PAID)
+		if err != nil {
+			log.Printf("error trying to set status to %s for order %s", model.PAID, orderId)
+			return err
+		}
+	} else {
+		return errors.New(fmt.Sprintf("order %s is not in %s status: %s status is not valid for payment", orderId, model.AWAITING_PAYMENT, order.Status))
+	}
+
+	items, errOrderItems := o.orderRepo.GetItems(orderId)
+	if errOrderItems != nil {
+		return errOrderItems
+	}
+
+	for _, item := range items {
+		if item.Status == model.RESERVED {
+			log.Printf("selling %d tickets for lot %s", item.Quantity, item.Id)
+			_, errRelease := o.counter.Sell(item.Id, item.Quantity)
+			if errRelease != nil {
+				log.Printf("error trying to release %d tickets for %s lot", item.Quantity, item.Id)
+				continue
+			}
+			errUpdate := o.orderRepo.UpdateItemKey(orderId, item.Id, "status", model.SOLD)
+			if errUpdate != nil {
+				log.Printf("error trying to update %d tickets for %s lot: status %s", item.Quantity, item.Id, model.SOLD)
+				continue
+			}
+		}
+	}
+	_, errStatusCancelled := o.orderRepo.UpdateOrderKey(orderId, "status", model.SOLD)
+
+	return errStatusCancelled
+
+}
+
+func (o *orderService) CancelOrder(orderId string) error {
+	log.Printf("[BEGIN] canceling order %s", orderId)
+
+	log.Printf("setting status to CANCELLED")
+	_, err := o.orderRepo.UpdateOrderKey(orderId, "status", model.CANCELLING)
+	if err != nil {
+		return err
+	}
+
+	items, errOrderItems := o.orderRepo.GetItems(orderId)
+	if errOrderItems != nil {
+		return errOrderItems
+	}
+
+	for _, item := range items {
+		if item.Status == model.RESERVED {
+			log.Printf("releasing %d tickets for lot %s", item.Quantity, item.Id)
+			_, errRelease := o.counter.Release(item.Id, item.Quantity)
+			if errRelease != nil {
+				log.Printf("error trying to release %d tickets for %s lot", item.Quantity, item.Id)
+				continue
+			}
+
+			errUpdate := o.orderRepo.UpdateItemKey(orderId, item.Id, "status", model.CANCELLED)
+			if errUpdate != nil {
+				log.Printf("error trying to update %d tickets for %s lot: status %s", item.Quantity, item.Id, model.CANCELLED)
+				continue
+			}
+		}
+	}
+	_, errStatusCancelled := o.orderRepo.UpdateOrderKey(orderId, "status", model.CANCELLED)
+
+	return errStatusCancelled
+
+}
+
+func NewOrderService() OrderService {
+	service, err := NewTicketCounterService()
+	if err != nil {
+		log.Printf("error creating counter service: %s", err.Error())
+		return nil
+	}
+	return &orderService{
+		counter:   service,
+		orderRepo: model.NewOrderRepository(),
+	}
+}

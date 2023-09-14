@@ -4,7 +4,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"ticket-counter/pkg/handlers/xerrors"
+	"ticket-counter/app/handlers/xerrors"
 
 	"github.com/gofiber/fiber/v2"
 )

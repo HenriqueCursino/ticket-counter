@@ -3,17 +3,24 @@ package model
 import (
 	"strings"
 	"ticket-counter/pkg/support"
+	support2 "ticket-counter/support"
 )
 
 const (
+	CANCELLING = "canceling"
+
 	CHECKING_AVAILABILITY = "checking"
 	AWAITING_PAYMENT      = "awaiting_payment"
 
-	NOT_AVAILABLE
+	NOT_AVAILABLE = "not_available"
 
 	CANCELLED = "canceled"
 
 	RESERVED = "reserved"
+
+	PAID = "paid"
+
+	SOLD = "sold"
 )
 
 type Order struct {
@@ -36,14 +43,20 @@ type OrderItemKey struct {
 
 type OrderRepository interface {
 	Save(order *Order, items []OrderItem) error
-	GetItems(orderId string) []OrderItem
+	GetItems(orderId string) ([]OrderItem, error)
 	GetOrder(orderId string) (*Order, error)
 	GetItem(orderId, itemId string) (*OrderItem, error)
 	UpdateItemKey(orderId, itemId, key string, value interface{}) error
+
+	UpdateOrderKey(orderId, key string, value interface{}) (bool, error)
 }
 
 type orderRepository struct {
 	client support.RedisClient
+}
+
+func (o *orderRepository) UpdateOrderKey(orderId, key string, value interface{}) (bool, error) {
+	return o.client.SetKey(orderId, key, value)
 }
 
 func (o *orderRepository) persist(order *Order) error {
@@ -138,4 +151,10 @@ func (o *orderRepository) UpdateItemKey(orderId, itemId, key string, value inter
 	_, err := o.client.SetKey(o.getItemKey(orderId, itemId), key, value)
 	return err
 
+}
+
+func NewOrderRepository() OrderRepository {
+	return &orderRepository{
+		client: support2.NewRedisClient(),
+	}
 }

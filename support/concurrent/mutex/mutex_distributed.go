@@ -5,8 +5,8 @@ import (
 	"github.com/google/uuid"
 	"log"
 	"strings"
-	"ticket-counter/config"
 	"ticket-counter/pkg/support"
+	support2 "ticket-counter/support"
 	"time"
 )
 
@@ -19,11 +19,13 @@ func getLockKey(key string) string {
 }
 
 type Mutex interface {
-	Lock(key string) (string, error)
-	Release(key, lockId string) error
+	Lock() error
+	Release() error
 }
 
 type mutex struct {
+	key         string
+	lockId      string
 	redisClient support.RedisClient
 	expire      time.Duration
 	waiting     time.Duration
@@ -31,78 +33,81 @@ type mutex struct {
 	maxTries    int
 }
 
-func (l *mutex) Lock(key string) (string, error) {
+func (l *mutex) Lock() error {
 	newUUID, err := uuid.NewUUID()
 	if err != nil {
-		return "nil", err
+		return err
 	}
-
+	l.lockId = newUUID.String()
+	key := l.key
 	for i := 0; i < l.maxTries; i++ {
 		if res, err := l.redisClient.SetNX(getLockKey(key), newUUID.String(), l.expire); err != nil {
 			log.Printf("error trying to get lock for key: %s", key)
-			return "nil", err
+			return err
 		} else {
 			if !res {
 				log.Printf("could not aquire lock for key %s: tries: %d max tries: %d", key, i, l.maxTries)
 
-				time.Sleep(l.waiting)
+				p := time.Duration(time.Duration(i).Milliseconds() * l.drift.Milliseconds())
+
+				time.Sleep(l.waiting + p)
 				continue
 			} else {
 				log.Printf("log aquired for key: %s", key)
-				return newUUID.String(), nil
+				return nil
 			}
 		}
 
 	}
 	log.Printf("error trying to acquire lock for key %s: reach max tries: lock has been already taken", key)
-	return "nil", errors.New("error trying to acquire lock")
+	return errors.New("error trying to acquire lock")
 }
 
-func (l *mutex) Release(key, lockId string) error {
+func (l *mutex) Release() error {
 
-	if l.redisClient.Exists(getLockKey(key)) {
-		value, err := l.redisClient.Get(getLockKey(key))
+	if l.redisClient.Exists(getLockKey(l.key)) {
+		value, err := l.redisClient.Get(getLockKey(l.key))
 		if err != nil {
 			log.Printf("error reading lock key")
 			return err
-		} else if value == lockId {
-			log.Printf("deleting value for key %s and lock id: %s", key, lockId)
-			errDel := l.redisClient.Delete(getLockKey(key))
+		} else if value == l.lockId {
+			log.Printf("deleting value for key %s and lock id: %s", l.key, l.lockId)
+			errDel := l.redisClient.Delete(getLockKey(l.key))
 			if errDel != nil {
-				log.Printf("error removing locv for key: %s: %s", key, errDel.Error())
+				log.Printf("error removing locv for key: %s: %s", l.key, errDel.Error())
 				return errDel
 			}
-			log.Printf("lock released for key %s and lock id %s", key, lockId)
+			log.Printf("lock released for key %s and lock id %s", l.key, l.lockId)
 			return nil
 		} else {
-			log.Printf("trying to release %s with a diferent lock id %s: just moving on", value, lockId)
+			log.Printf("trying to release %s with a diferent lock id %s: just moving on", value, l.lockId)
 			return nil
 		}
 	} else {
-		log.Printf("lock was already released for key %s", key)
+		log.Printf("lock was already released for key %s", l.key)
 		return nil
 	}
 }
 
-func NewMutex() Mutex {
-	return New()
+func NewMutex(key string) Mutex {
+	return New(key)
 }
 
-func createDefaultMutex() *mutex {
+func createDefaultMutex(key string) *mutex {
 	return &mutex{
-		redisClient: config.NewRedisClient(),
+		key:         key,
+		redisClient: support2.NewRedisClient(),
 		expire:      100 * time.Millisecond,
-		drift:       1.0,
+		drift:       10,
 		waiting:     30 * time.Millisecond,
 		maxTries:    10,
 	}
 }
 
-func New(options ...Option) Mutex {
-	m := createDefaultMutex()
+func New(key string, options ...Option) Mutex {
+	m := createDefaultMutex(key)
 	for _, v := range options {
 		v.Apply(m)
 	}
-
 	return m
 }
