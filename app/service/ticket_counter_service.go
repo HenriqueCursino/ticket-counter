@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"strconv"
 	"ticket-counter/app/model"
@@ -19,6 +20,8 @@ const (
 
 	OPENED_CLOSED_KEY = "open"
 
+	ID = "id"
+
 	ERROR_CONST = -1
 )
 
@@ -29,7 +32,7 @@ type CounterService interface {
 	Close(key string) error
 	Release(key string, quantity int64) (int64, error)
 	Load(key string, initialQtd int64) error
-	Increase(key string, byQtd int64)
+	Increase(key string, byQtd int64) error
 
 	Get(key string) (*model.Lot, error)
 }
@@ -77,6 +80,7 @@ func (c *counterServiceImpl) Reserve(key string, quantity int64) (int64, error) 
 			if err != nil {
 				log.Printf("error trying to release lock: %s", err)
 			}
+			log.Printf("[END] Reserve(%s, %d)", key, quantity)
 		}(locking)
 
 		log.Printf("getting AVAILABLE count for key %s", key)
@@ -126,7 +130,8 @@ func (c *counterServiceImpl) Sell(key string, quantity int64) (int64, error) {
 
 				return res, nil
 			} else {
-				return ERROR_CONST, errors.New("error trying to reserve: not enough tickets reserved in this lot")
+				log.Printf("error trying to transfer tickets to SOLD: not enough tickets reserved in %s lot", key)
+				return ERROR_CONST, errors.New(fmt.Sprintf("error trying to transfer tickets to SOLD: not enough tickets reserved in %s lot", key))
 			}
 		}
 	}
@@ -174,9 +179,15 @@ func (c *counterServiceImpl) Release(key string, quantity int64) (int64, error) 
 }
 
 func (c *counterServiceImpl) Load(key string, initialQtd int64) error {
+
+	if c.redisClient.Exists(key) {
+		log.Printf("error trying to load lot information: %s lot exists", key)
+		return errors.New(fmt.Sprintf("error trying to load lot data for lot %s: lot exists", key))
+	}
+
 	log.Printf("Loading lot %s with %d", key, initialQtd)
 	err := c.redisClient.HMSet(key, map[string]interface{}{
-		"id":              key,
+		ID:                key,
 		AVAILABLE_KEY:     initialQtd,
 		RESERVED_KEY:      0,
 		SOLD_KEY:          0,
@@ -184,11 +195,23 @@ func (c *counterServiceImpl) Load(key string, initialQtd int64) error {
 	})
 
 	return err
-
 }
 
-func (c *counterServiceImpl) Increase(key string, byQtd int64) {
+func (c *counterServiceImpl) Increase(key string, byQtd int64) error {
+	log.Printf("[BEGIN] Increasing %d to lot %s", byQtd, key)
+	mx := mutex.New(key)
+	if err := mx.Lock(); err != nil {
+		return err
+	}
+	defer func(mx mutex.Mutex) {
+		err := mx.Release()
+		if err != nil {
+			log.Printf("error trying to release lock: %s", err.Error())
+		}
+		log.Printf("[END] Increasing %d to lot %s", byQtd, key)
+	}(mx)
 	c.redisClient.Incr(key, AVAILABLE_KEY, byQtd)
+	return nil
 }
 
 func NewTicketCounterService() (CounterService, error) {

@@ -21,7 +21,16 @@ const (
 
 	PAID = "paid"
 
-	SOLD = "sold"
+	SOLD            = "sold"
+	ORDER_ID        = "order_id"
+	ORDER_TIMESTAMP = "order_timestamp"
+	ORDER_STATUS    = "order_status"
+
+	LOT_ID = "lot_id"
+
+	ORDER_ITEM_QUANTITY = "quantity"
+
+	ORDER_ITEM_STATUS = "status"
 )
 
 type Order struct {
@@ -43,8 +52,8 @@ type OrderRepository interface {
 	GetOrder(orderId string) (*Order, error)
 	GetItem(orderId, itemId string) (*OrderItem, error)
 	UpdateItemKey(orderId, itemId, key string, value interface{}) error
-
 	UpdateOrderKey(orderId, key string, value interface{}) (bool, error)
+	CheckExists(orderId string) bool
 }
 
 type orderRepository struct {
@@ -58,9 +67,9 @@ func (o *orderRepository) UpdateOrderKey(orderId, key string, value interface{})
 func (o *orderRepository) persist(order Order) error {
 	log.Printf("persisting order with id %s", order.Id)
 	return o.client.HMSet(order.Id, map[string]interface{}{
-		"order_id":        order.Id,
-		"order_timestamp": order.Timestamp,
-		"order_status":    order.Status,
+		ORDER_ID:        order.Id,
+		ORDER_TIMESTAMP: order.Timestamp,
+		ORDER_STATUS:    order.Status,
 	})
 
 }
@@ -77,10 +86,10 @@ func (o *orderRepository) persistItems(orderId string, items []OrderItem) error 
 		keySpace[val.Id] = o.getItemKey(val.OrderId, val.Id)
 
 		err := o.client.HMSet(keySpace[val.Id].(string), map[string]interface{}{
-			"lot_id":   val.Id,
-			"order_id": val.OrderId,
-			"quantity": val.Quantity,
-			"status":   val.Status,
+			LOT_ID:              val.Id,
+			ORDER_ID:            val.OrderId,
+			ORDER_ITEM_QUANTITY: val.Quantity,
+			ORDER_ITEM_STATUS:   val.Status,
 		})
 		if err != nil {
 			log.Printf("error trying to persist items %s: %s", val.Id, err.Error())
@@ -144,7 +153,6 @@ func (o *orderRepository) GetOrder(orderId string) (*Order, error) {
 	if err != nil {
 		return nil, err
 	}
-
 	return &order, nil
 }
 
@@ -155,14 +163,16 @@ func (o *orderRepository) GetItem(orderId, itemId string) (*OrderItem, error) {
 		log.Printf("error trying to get Item %s/%s: %s", orderId, itemId, err.Error())
 		return nil, err
 	}
-
 	return &m, nil
 }
 
 func (o *orderRepository) UpdateItemKey(orderId, itemId, key string, value interface{}) error {
 	_, err := o.client.SetKey(o.getItemKey(orderId, itemId), key, value)
 	return err
+}
 
+func (o *orderRepository) CheckExists(key string) bool {
+	return o.client.Exists(key)
 }
 
 func NewOrderRepository() OrderRepository {

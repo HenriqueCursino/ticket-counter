@@ -28,6 +28,7 @@ func (o orderController) PlaceOrder(ctx *fiber.Ctx) error {
 
 	errOrder := o.orderService.PlaceOrder(request)
 	if errOrder != nil {
+		log.Printf("error trying to place order: %s", errOrder)
 		return HttpResponse(ctx, http.StatusExpectationFailed, HttpErrorMap(errOrder))
 	}
 

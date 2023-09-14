@@ -1,8 +1,8 @@
 package requests
 
 type LoadLot struct {
-	Id       string `json:"id"`
-	Quantity int64  `json:"quantity"`
+	Id       string `json:"id" validate:"required"`
+	Quantity int64  `json:"quantity" validate:"required"`
 }
 
 type Lot struct {

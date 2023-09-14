@@ -36,7 +36,13 @@ func (o *orderService) toModelItem(items []requests.Item, orderId, status string
 }
 
 func (o *orderService) PlaceOrder(order requests.Order) error {
+
 	log.Printf("placing order %s", order.SessionId)
+
+	if o.orderRepo.CheckExists(order.SessionId) {
+		return errors.New("error trying to place order: order already exists")
+	}
+
 	m := model.Order{
 		Id:        order.SessionId,
 		Timestamp: 1,
@@ -73,7 +79,7 @@ func (o *orderService) PlaceOrder(order requests.Order) error {
 	if val, errCheck := o.check(order.SessionId); errCheck != nil {
 		return errCheck
 	} else if val {
-		_, err := o.orderRepo.UpdateOrderKey(order.SessionId, "status", model.AWAITING_PAYMENT)
+		_, err := o.orderRepo.UpdateOrderKey(order.SessionId, "order_status", model.AWAITING_PAYMENT)
 		if err != nil {
 			return err
 		}
@@ -96,9 +102,7 @@ func (o *orderService) check(orderId string) (bool, error) {
 			return false, errors.New(fmt.Sprintf("order with id %s: item: %s failed reserving", orderId, item.Id))
 		}
 	}
-
 	return true, nil
-
 }
 
 func (o *orderService) PayedForOrder(orderId string) error {
@@ -152,7 +156,7 @@ func (o *orderService) CancelOrder(orderId string) error {
 	log.Printf("[BEGIN] canceling order %s", orderId)
 
 	log.Printf("setting status to CANCELLED")
-	_, err := o.orderRepo.UpdateOrderKey(orderId, "status", model.CANCELLING)
+	_, err := o.orderRepo.UpdateOrderKey(orderId, "order_status", model.CANCELLING)
 	if err != nil {
 		return err
 	}
@@ -178,10 +182,9 @@ func (o *orderService) CancelOrder(orderId string) error {
 			}
 		}
 	}
-	_, errStatusCancelled := o.orderRepo.UpdateOrderKey(orderId, "status", model.CANCELLED)
+	_, errStatusCancelled := o.orderRepo.UpdateOrderKey(orderId, "order_status", model.CANCELLED)
 
 	return errStatusCancelled
-
 }
 
 func NewOrderService() OrderService {

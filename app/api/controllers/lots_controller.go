@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"ticket-counter/app/api/requests"
 	"ticket-counter/app/service"
+	"ticket-counter/support/validator"
 )
 
 type LotsController interface {
@@ -15,10 +16,31 @@ type LotsController interface {
 	GetLot(ctx *fiber.Ctx) error
 	OpenLot(ctx *fiber.Ctx) error
 	CloseLot(ctx *fiber.Ctx) error
+	Increase(ctx *fiber.Ctx) error
 }
 
 type lotsController struct {
 	lotService service.CounterService
+}
+
+func (l *lotsController) Increase(ctx *fiber.Ctx) error {
+	var req requests.LoadLot
+	err := ctx.BodyParser(&req)
+	if err != nil {
+		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(err))
+	}
+
+	if errValidation := validator.Validate(req); errValidation != nil {
+		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(errValidation))
+	}
+
+	errIncrease := l.lotService.Increase(req.Id, req.Quantity)
+	if errIncrease != nil {
+		return HttpResponse(ctx, http.StatusConflict, HttpErrorMap(errIncrease))
+	}
+
+	return HttpResponse(ctx, http.StatusOK, HttpOkMap("ok", req.Id))
+
 }
 
 func (l *lotsController) Load(ctx *fiber.Ctx) error {
@@ -28,6 +50,10 @@ func (l *lotsController) Load(ctx *fiber.Ctx) error {
 	log.Printf("received request with id %s and %d quantity to load lot", req.Id, req.Quantity)
 	if errReq != nil {
 		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(errReq))
+	}
+
+	if errValidation := validator.Validate(req); errValidation != nil {
+		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(errValidation))
 	}
 
 	err := l.lotService.Load(req.Id, req.Quantity)
