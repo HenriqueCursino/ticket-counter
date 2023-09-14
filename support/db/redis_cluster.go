@@ -1,10 +1,8 @@
-package support
+package db
 
 import (
 	"context"
 	"errors"
-	"github.com/go-redsync/redsync/v4"
-	goredis2 "github.com/go-redsync/redsync/v4/redis/goredis/v9"
 	"github.com/redis/go-redis/v9"
 	"math"
 	"time"
@@ -13,7 +11,6 @@ import (
 type redisClusterClientWrapper struct {
 	client *redis.ClusterClient
 	ctx    context.Context
-	rs     *redsync.Redsync
 }
 
 func (c *redisClusterClientWrapper) SetKey(key, field string, value interface{}) (bool, error) {
@@ -88,7 +85,6 @@ func FromRedisClusterClient(client *redis.ClusterClient) RedisClient {
 	return &redisClusterClientWrapper{
 		client: client,
 		ctx:    context.Background(),
-		rs:     redsync.New(goredis2.NewPool(client)),
 	}
 }
 
@@ -96,7 +92,6 @@ func FromRedisClusterClientWithContext(ctx context.Context, client *redis.Cluste
 	return &redisClusterClientWrapper{
 		client: client,
 		ctx:    ctx,
-		rs:     redsync.New(goredis2.NewPool(client)),
 	}
 }
 
@@ -106,12 +101,6 @@ func (c *redisClusterClientWrapper) SetNX(key string, value interface{}, expirat
 
 func (c *redisClusterClientWrapper) SScan(key string, cursor uint64, match string, count int64) ([]string, uint64, error) {
 	return c.client.SScan(c.ctx, key, cursor, match, count).Result()
-}
-
-func (c *redisClusterClientWrapper) Mutex(key string) *redsync.Mutex {
-
-	return c.rs.NewMutex(key, redsync.WithExpiry(30*time.Millisecond), redsync.WithRetryDelay(35*time.Millisecond), redsync.WithTries(10))
-
 }
 
 func (c *redisClusterClientWrapper) HGet(key string, field string) (string, error) {

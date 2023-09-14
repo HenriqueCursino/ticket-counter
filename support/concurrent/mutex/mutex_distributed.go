@@ -5,8 +5,8 @@ import (
 	"github.com/google/uuid"
 	"log"
 	"strings"
-	"ticket-counter/pkg/support"
 	support2 "ticket-counter/support"
+	"ticket-counter/support/db"
 	"time"
 )
 
@@ -26,7 +26,7 @@ type Mutex interface {
 type mutex struct {
 	key         string
 	lockId      string
-	redisClient support.RedisClient
+	redisClient db.RedisClient
 	expire      time.Duration
 	waiting     time.Duration
 	drift       time.Duration

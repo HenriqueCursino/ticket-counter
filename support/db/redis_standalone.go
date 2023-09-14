@@ -1,23 +1,12 @@
-package support
+package db
 
 import (
 	"context"
 	"errors"
-	"github.com/go-redsync/redsync/v4"
-	"github.com/go-redsync/redsync/v4/redis/goredis/v9"
 	"github.com/redis/go-redis/v9"
-	"log"
 	"math"
 	"time"
 )
-
-func (c *redisClientWrapper) Mutex(key string) *redsync.Mutex {
-	log.Printf("trying to get mutex for key %s", key)
-
-	log.Printf("mutex does not exists: creating for key %s", key)
-	return c.rs.NewMutex(key, redsync.WithExpiry(200*time.Millisecond), redsync.WithRetryDelay(350*time.Millisecond), redsync.WithTries(10), redsync.WithValue(key))
-
-}
 
 func (c *redisClientWrapper) HMGet(key, field string) (interface{}, error) {
 	t, r := c.client.HMGet(c.ctx, key, field).Result()
@@ -51,7 +40,6 @@ func FromRedisClient(client *redis.Client) RedisClient {
 	return &redisClientWrapper{
 		client: client,
 		ctx:    context.Background(),
-		rs:     redsync.New(goredis.NewPool(client)),
 	}
 }
 func (c *redisClientWrapper) HMSet(key string, fields map[string]interface{}) error {
@@ -85,7 +73,6 @@ func (c *redisClientWrapper) Exists(key string) bool {
 type redisClientWrapper struct {
 	client *redis.Client
 	ctx    context.Context
-	rs     *redsync.Redsync
 }
 
 func (c *redisClientWrapper) SetKey(key, field string, value interface{}) (bool, error) {

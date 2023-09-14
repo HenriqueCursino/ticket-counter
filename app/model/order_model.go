@@ -1,9 +1,10 @@
 package model
 
 import (
+	"log"
 	"strings"
-	"ticket-counter/pkg/support"
-	support2 "ticket-counter/support"
+	"ticket-counter/support"
+	"ticket-counter/support/db"
 )
 
 const (
@@ -24,25 +25,20 @@ const (
 )
 
 type Order struct {
-	Id        string `json:"id" redis:"id"`
-	Timestamp int64  `json:"timestamp" redis:"timestamp"`
-	Status    string `json:"status" redis:"status"`
+	Id        string `redis:"order_id"`
+	Timestamp int    `redis:"order_timestamp"`
+	Status    string `redis:"order_status"`
 }
 
 type OrderItem struct {
-	Id       string `json:"id" redis:"id"`
-	OrderId  string `json:"orderId" redis:"orderId"`
-	Quantity int64  `json:"quantity" redis:"quantity"`
-	Status   string `json:"status" redis:"status"`
-}
-
-type OrderItemKey struct {
-	OrderId string `json:"orderId" redis:"orderId"`
-	ItemId  string `json:"itemId" redis:"itemId"`
+	Id       string `redis:"lot_id"`
+	OrderId  string `redis:"order_id"`
+	Quantity int    `redis:"quantity"`
+	Status   string `redis:"status"`
 }
 
 type OrderRepository interface {
-	Save(order *Order, items []OrderItem) error
+	Save(order Order, items []OrderItem) error
 	GetItems(orderId string) ([]OrderItem, error)
 	GetOrder(orderId string) (*Order, error)
 	GetItem(orderId, itemId string) (*OrderItem, error)
@@ -52,18 +48,21 @@ type OrderRepository interface {
 }
 
 type orderRepository struct {
-	client support.RedisClient
+	client db.RedisClient
 }
 
 func (o *orderRepository) UpdateOrderKey(orderId, key string, value interface{}) (bool, error) {
 	return o.client.SetKey(orderId, key, value)
 }
 
-func (o *orderRepository) persist(order *Order) error {
-	if err := o.client.HSet(order.Id, order); err != nil {
-		return err
-	}
-	return nil
+func (o *orderRepository) persist(order Order) error {
+	log.Printf("persisting order with id %s", order.Id)
+	return o.client.HMSet(order.Id, map[string]interface{}{
+		"order_id":        order.Id,
+		"order_timestamp": order.Timestamp,
+		"order_status":    order.Status,
+	})
+
 }
 
 func (o *orderRepository) getOrderItemKey(orderId string) string {
@@ -76,13 +75,22 @@ func (o *orderRepository) persistItems(orderId string, items []OrderItem) error 
 	key := o.getOrderItemKey(orderId)
 	for _, val := range items {
 		keySpace[val.Id] = o.getItemKey(val.OrderId, val.Id)
-		err := o.client.HSet(keySpace[val.Id].(string), val)
+
+		err := o.client.HMSet(keySpace[val.Id].(string), map[string]interface{}{
+			"lot_id":   val.Id,
+			"order_id": val.OrderId,
+			"quantity": val.Quantity,
+			"status":   val.Status,
+		})
 		if err != nil {
+			log.Printf("error trying to persist items %s: %s", val.Id, err.Error())
 			return err
 		}
 	}
+	log.Printf("saving keyspace")
 	err := o.client.HMSet(key, keySpace)
 	if err != nil {
+		log.Printf("error trying to persist keyspace: %s", err.Error())
 		return err
 	}
 
@@ -93,13 +101,15 @@ func (o *orderRepository) getItemKey(orderId, itemId string) string {
 	return strings.Join([]string{orderId, itemId}, "-")
 }
 
-func (o *orderRepository) Save(order *Order, items []OrderItem) error {
+func (o *orderRepository) Save(order Order, items []OrderItem) error {
+	log.Printf("saving order %s", order.Id)
 	err := o.persist(order)
 	if err != nil {
 		return err
 	}
 	errPersistItems := o.persistItems(order.Id, items)
 	if errPersistItems != nil {
+		log.Printf("error persisting items: %s", errPersistItems.Error())
 		return errPersistItems
 	}
 
@@ -118,6 +128,7 @@ func (o *orderRepository) GetItems(orderId string) ([]OrderItem, error) {
 		var m OrderItem
 		err := o.client.HMValues(v, &m)
 		if err != nil {
+			log.Printf("error trying to get items: %s", err)
 			return nil, err
 		}
 		resp = append(resp, m)
@@ -141,6 +152,7 @@ func (o *orderRepository) GetItem(orderId, itemId string) (*OrderItem, error) {
 	var m OrderItem
 	err := o.client.HMValues(o.getItemKey(orderId, itemId), &m)
 	if err != nil {
+		log.Printf("error trying to get Item %s/%s: %s", orderId, itemId, err.Error())
 		return nil, err
 	}
 
@@ -155,6 +167,6 @@ func (o *orderRepository) UpdateItemKey(orderId, itemId, key string, value inter
 
 func NewOrderRepository() OrderRepository {
 	return &orderRepository{
-		client: support2.NewRedisClient(),
+		client: support.NewRedisClient(),
 	}
 }

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"log"
 	"strconv"
-	"ticket-counter/pkg/concurrent/mutex"
-	"ticket-counter/pkg/model"
-	"ticket-counter/pkg/support"
-	support2 "ticket-counter/support"
+	"ticket-counter/app/model"
+	"ticket-counter/support"
+	"ticket-counter/support/concurrent/mutex"
+	"ticket-counter/support/db"
 )
 
 const (
@@ -35,11 +35,12 @@ type CounterService interface {
 }
 
 type counterServiceImpl struct {
-	redisClient support.RedisClient
+	redisClient db.RedisClient
 	ctx         context.Context
 }
 
 func (c *counterServiceImpl) Get(key string) (*model.Lot, error) {
+	log.Printf("trying to find lot %s", key)
 	var lot model.Lot
 	err := c.redisClient.HMValues(key, &lot)
 	return &lot, err
@@ -173,7 +174,7 @@ func (c *counterServiceImpl) Release(key string, quantity int64) (int64, error) 
 }
 
 func (c *counterServiceImpl) Load(key string, initialQtd int64) error {
-
+	log.Printf("Loading lot %s with %d", key, initialQtd)
 	err := c.redisClient.HMSet(key, map[string]interface{}{
 		"id":              key,
 		AVAILABLE_KEY:     initialQtd,
@@ -191,6 +192,6 @@ func (c *counterServiceImpl) Increase(key string, byQtd int64) {
 }
 
 func NewTicketCounterService() (CounterService, error) {
-	return &counterServiceImpl{redisClient: support2.NewRedisClient(),
+	return &counterServiceImpl{redisClient: support.NewRedisClient(),
 		ctx: context.Background()}, nil
 }

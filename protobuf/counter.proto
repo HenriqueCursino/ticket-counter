@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 option csharp_namespace = "ticket-counter.services";
-option go_package="pkg/pb";
+option go_package="app/pb";
 
 import "counter_messages.proto";
 

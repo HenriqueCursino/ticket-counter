@@ -5,7 +5,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"log"
 	"testing"
-	"ticket-counter/pkg/service"
+	"ticket-counter/app/service"
 )
 
 func TestCounterServiceImpl_Load_and_reserve(t *testing.T) {

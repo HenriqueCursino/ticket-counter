@@ -4,9 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"ticket-counter/pkg/api/requests"
-	"ticket-counter/pkg/model"
-	"time"
+	"ticket-counter/app/api/requests"
+	"ticket-counter/app/model"
 )
 
 type OrderService interface {
@@ -37,13 +36,15 @@ func (o *orderService) toModelItem(items []requests.Item, orderId, status string
 }
 
 func (o *orderService) PlaceOrder(order requests.Order) error {
+	log.Printf("placing order %s", order.SessionId)
 	m := model.Order{
 		Id:        order.SessionId,
-		Timestamp: time.Now().UnixNano(),
+		Timestamp: 1,
 		Status:    model.CHECKING_AVAILABILITY,
 	}
 
-	if err := o.orderRepo.Save(&m, o.toModelItem(order.Items, m.Id, m.Status)); err != nil {
+	if err := o.orderRepo.Save(m, o.toModelItem(order.Items, m.Id, m.Status)); err != nil {
+		log.Printf("error tryng to persist order: %s with %d items", m.Id, len(order.Items))
 		return err
 	}
 
@@ -54,7 +55,7 @@ func (o *orderService) PlaceOrder(order requests.Order) error {
 	}
 	for _, item := range items {
 		log.Printf("reserving %d tickets from lot %s for order %s", item.Quantity, item.Id, item.OrderId)
-		_, err := o.counter.Reserve(item.Id, item.Quantity)
+		_, err := o.counter.Reserve(item.Id, int64(item.Quantity))
 		if err != nil {
 			errUpate := o.orderRepo.UpdateItemKey(item.OrderId, item.Id, "status", model.NOT_AVAILABLE)
 			if errUpate != nil {
@@ -91,7 +92,8 @@ func (o *orderService) check(orderId string) (bool, error) {
 
 	for _, item := range items {
 		if item.Status != model.RESERVED {
-			return false, nil
+			log.Printf("item check not in status RESERVED: %s status found", item.Status)
+			return false, errors.New(fmt.Sprintf("order with id %s: item: %s failed reserving", orderId, item.Id))
 		}
 	}
 
@@ -128,7 +130,7 @@ func (o *orderService) PayedForOrder(orderId string) error {
 	for _, item := range items {
 		if item.Status == model.RESERVED {
 			log.Printf("selling %d tickets for lot %s", item.Quantity, item.Id)
-			_, errRelease := o.counter.Sell(item.Id, item.Quantity)
+			_, errRelease := o.counter.Sell(item.Id, int64(item.Quantity))
 			if errRelease != nil {
 				log.Printf("error trying to release %d tickets for %s lot", item.Quantity, item.Id)
 				continue
@@ -163,7 +165,7 @@ func (o *orderService) CancelOrder(orderId string) error {
 	for _, item := range items {
 		if item.Status == model.RESERVED {
 			log.Printf("releasing %d tickets for lot %s", item.Quantity, item.Id)
-			_, errRelease := o.counter.Release(item.Id, item.Quantity)
+			_, errRelease := o.counter.Release(item.Id, int64(item.Quantity))
 			if errRelease != nil {
 				log.Printf("error trying to release %d tickets for %s lot", item.Quantity, item.Id)
 				continue

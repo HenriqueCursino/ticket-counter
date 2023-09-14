@@ -1,18 +1,18 @@
-package config
+package support
 
 import (
 	"crypto/tls"
 	"github.com/redis/go-redis/v9"
 	"os"
 	"strings"
-	"ticket-counter/pkg/support"
+	"ticket-counter/support/db"
 )
 
-func NewRedisClient() support.RedisClient {
+func NewRedisClient() db.RedisClient {
 	return createRedisClient()
 }
 
-func createRedisClient() support.RedisClient {
+func createRedisClient() db.RedisClient {
 	cluster := strings.Compare(os.Getenv("REDIS_CLUSTER"), "true") == 0
 	redisAddr := strings.Join([]string{os.Getenv("REDIS_HOST"), os.Getenv("REDIS_PORT")}, ":")
 
@@ -24,7 +24,7 @@ func createRedisClient() support.RedisClient {
 		}
 	}
 
-	var redisClient support.RedisClient
+	var redisClient db.RedisClient
 	if cluster {
 		cluster := redis.NewClusterClient(&redis.ClusterOptions{
 			MaxRetries: 3,
@@ -33,7 +33,7 @@ func createRedisClient() support.RedisClient {
 			Password:   os.Getenv("REDIS_PASSWORD"),
 			TLSConfig:  tlsConfig,
 		})
-		redisClient = support.FromRedisClusterClient(cluster)
+		redisClient = db.FromRedisClusterClient(cluster)
 
 	} else {
 		client := redis.NewClient(&redis.Options{
@@ -43,7 +43,7 @@ func createRedisClient() support.RedisClient {
 			TLSConfig: tlsConfig,
 			PoolSize:  10,
 		})
-		redisClient = support.FromRedisClient(client)
+		redisClient = db.FromRedisClient(client)
 	}
 	return redisClient
 }

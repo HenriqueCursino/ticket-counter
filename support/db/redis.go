@@ -1,15 +1,12 @@
-package support
+package db
 
 import (
-	"github.com/go-redsync/redsync/v4"
 	"time"
 )
 
 const (
 	RESULT_BOOL = int64(1)
 )
-
-var MUTEX_MAP = map[string]*redsync.Mutex{}
 
 type RedisClient interface {
 	SScan(key string, cursor uint64, match string, count int64) ([]string, uint64, error)

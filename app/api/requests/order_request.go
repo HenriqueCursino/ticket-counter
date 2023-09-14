@@ -7,5 +7,5 @@ type Order struct {
 
 type Item struct {
 	LotId    string `json:"lotId"`
-	Quantity int64  `json:"quantity"`
+	Quantity int    `json:"quantity"`
 }
