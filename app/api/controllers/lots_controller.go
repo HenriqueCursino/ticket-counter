@@ -21,7 +21,7 @@ type LotsController interface {
 }
 
 type lotsController struct {
-	lotService service.CounterService
+	lotService service.LotService
 }
 
 func (l *lotsController) Increase(ctx *fiber.Ctx) error {
@@ -45,7 +45,7 @@ func (l *lotsController) Increase(ctx *fiber.Ctx) error {
 }
 
 func (l *lotsController) Load(ctx *fiber.Ctx) error {
-	var req requests.LoadLot
+	var req requests.LoadLotRequest
 
 	errReq := ctx.BodyParser(&req)
 	log.Printf("received request with id %s and %d quantity to load lot", req.Id, req.Quantity)
@@ -107,7 +107,7 @@ func (l *lotsController) CloseLot(ctx *fiber.Ctx) error {
 }
 
 func NewLotsController() LotsController {
-	counterService, err := service.NewTicketCounterService()
+	counterService, err := service.NewLotService()
 	if err != nil {
 		log.Printf("error creating counter service for lots controller: %s", err.Error())
 		return nil

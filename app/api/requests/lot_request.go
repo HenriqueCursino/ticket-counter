@@ -1,14 +1,14 @@
 package requests
 
-type LoadLot struct {
+type LoadLotRequest struct {
 	Id        string `json:"id" validate:"required"`
-	Quantity  int64  `json:"quantity" validate:"min=0,required"`
+	Quantity  int64  `json:"available" validate:"min=0,required"`
 	Sold      int64  `json:"sold" validate:"min=0"`
-	Reserved  int64  `json:"reserved"`
+	Reserved  int64  `json:"reserved" validate:"min=0"`
 	SectionId string `json:"sectionId" validate:"required"`
 	EventId   string `json:"eventId" validate:"required"`
-	TicketId  string `json:"TicketId" validate:"required"`
-	Number    int64  `json:"number" validate:"required"`
+	TicketId  string `json:"ticketId" validate:"required"`
+	Number    int64  `json:"number" validate:"min=0,required"`
 }
 
 type IncreaseLot struct {

@@ -7,5 +7,5 @@ type Order struct {
 
 type Item struct {
 	LotId    string `json:"lotId" validate:"required"`
-	Quantity int    `json:"quantity" validate:"min=1, required"`
+	Quantity int    `json:"quantity" validate:"min=1,required"`
 }
