@@ -20,6 +20,14 @@ const (
 
 	OPENED_CLOSED_KEY = "open"
 
+	TICKET_ID_KEY = "ticketId"
+
+	EVENT_ID_KEY = "eventId"
+
+	SECTION_ID_KEY = "sectionId"
+
+	NUMBER_KEY = "number"
+
 	ID = "id"
 
 	ERROR_CONST = -1
@@ -31,7 +39,7 @@ type CounterService interface {
 	Open(key string) error
 	Close(key string) error
 	Release(key string, quantity int64) (int64, error)
-	Load(key string, initialQtd int64) error
+	Load(lot model.Lot) error
 	Increase(key string, byQtd int64) error
 
 	Get(key string) (*model.Lot, error)
@@ -49,12 +57,6 @@ func (c *counterServiceImpl) Get(key string) (*model.Lot, error) {
 	return &lot, err
 }
 
-func (c *counterServiceImpl) lock(key string) mutex.Mutex {
-	log.Printf("Locking key %s", key)
-	locking := mutex.NewMutex(key)
-	return locking
-}
-
 func (c *counterServiceImpl) releaseLock(m mutex.Mutex) (bool, error) {
 
 	err := m.Release()
@@ -66,9 +68,18 @@ func (c *counterServiceImpl) releaseLock(m mutex.Mutex) (bool, error) {
 
 }
 
+func (c *counterServiceImpl) exists(key string) bool {
+	log.Printf("checking if key %s exists", key)
+	return c.redisClient.Exists(key)
+}
+
 func (c *counterServiceImpl) Reserve(key string, quantity int64) (int64, error) {
 
 	log.Printf("[BEGIN] Reserve(%s, %d)", key, quantity)
+	if !c.exists(key) {
+		return ERROR_CONST, errors.New(fmt.Sprintf("counter with key %s does not exists", key))
+	}
+
 	locking := mutex.NewMutex(key)
 
 	if err := locking.Lock(); err != nil {
@@ -139,10 +150,17 @@ func (c *counterServiceImpl) Sell(key string, quantity int64) (int64, error) {
 }
 
 func (c *counterServiceImpl) Open(key string) error {
+	if !c.redisClient.Exists(key) {
+		return errors.New(fmt.Sprintf("lot with id %s doesn't exists", key))
+	}
+
 	return c.redisClient.Toggle(key, OPENED_CLOSED_KEY, true)
 }
 
 func (c *counterServiceImpl) Close(key string) error {
+	if !c.redisClient.Exists(key) {
+		return errors.New(fmt.Sprintf("lot with id %s doesn't exists", key))
+	}
 	return c.redisClient.Toggle(key, OPENED_CLOSED_KEY, false)
 }
 
@@ -178,20 +196,23 @@ func (c *counterServiceImpl) Release(key string, quantity int64) (int64, error) 
 
 }
 
-func (c *counterServiceImpl) Load(key string, initialQtd int64) error {
+func (c *counterServiceImpl) Load(lot model.Lot) error {
 
-	if c.redisClient.Exists(key) {
-		log.Printf("error trying to load lot information: %s lot exists", key)
-		return errors.New(fmt.Sprintf("error trying to load lot data for lot %s: lot exists", key))
+	if c.redisClient.Exists(lot.Id) {
+		log.Printf("error trying to load lot information: %s lot exists", lot.Id)
+		return errors.New(fmt.Sprintf("error trying to load lot data for lot %s: lot exists", lot.Id))
 	}
 
-	log.Printf("Loading lot %s with %d", key, initialQtd)
-	err := c.redisClient.HMSet(key, map[string]interface{}{
-		ID:                key,
-		AVAILABLE_KEY:     initialQtd,
-		RESERVED_KEY:      0,
-		SOLD_KEY:          0,
-		OPENED_CLOSED_KEY: false,
+	log.Printf("Loading lot %s with %d", lot.Id, lot.Available)
+	err := c.redisClient.HMSet(lot.Id, map[string]interface{}{
+		ID:                lot.Id,
+		AVAILABLE_KEY:     lot.Available,
+		RESERVED_KEY:      lot.Reserved,
+		SOLD_KEY:          lot.Sold,
+		OPENED_CLOSED_KEY: lot.Open,
+		EVENT_ID_KEY:      lot.EventId,
+		TICKET_ID_KEY:     lot.TicketId,
+		NUMBER_KEY:        lot.Number,
 	})
 
 	return err
@@ -199,6 +220,9 @@ func (c *counterServiceImpl) Load(key string, initialQtd int64) error {
 
 func (c *counterServiceImpl) Increase(key string, byQtd int64) error {
 	log.Printf("[BEGIN] Increasing %d to lot %s", byQtd, key)
+	if !c.redisClient.Exists(key) {
+		return errors.New(fmt.Sprintf("lot with id %s doesn't exists", key))
+	}
 	mx := mutex.New(key)
 	if err := mx.Lock(); err != nil {
 		return err

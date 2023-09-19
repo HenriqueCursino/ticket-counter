@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"ticket-counter/app/api/requests"
+	"ticket-counter/app/model"
 	"ticket-counter/app/service"
 	"ticket-counter/support/validator"
 )
@@ -24,7 +25,7 @@ type lotsController struct {
 }
 
 func (l *lotsController) Increase(ctx *fiber.Ctx) error {
-	var req requests.LoadLot
+	var req requests.IncreaseLot
 	err := ctx.BodyParser(&req)
 	if err != nil {
 		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(err))
@@ -56,7 +57,13 @@ func (l *lotsController) Load(ctx *fiber.Ctx) error {
 		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(errValidation))
 	}
 
-	err := l.lotService.Load(req.Id, req.Quantity)
+	log.Printf("loading request into model...")
+	lotModel, errConverse := model.FromLoadLotRequest(req)
+	if errConverse != nil {
+		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(errConverse))
+	}
+
+	err := l.lotService.Load(*lotModel)
 	if err != nil {
 		return HttpResponse(ctx, http.StatusPreconditionFailed, HttpErrorMap(err))
 	}

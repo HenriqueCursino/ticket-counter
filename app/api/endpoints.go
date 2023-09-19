@@ -14,6 +14,7 @@ func RegisterEndpoints(c *config.Container) {
 
 	v1.Group("/lots").
 		Post("/load", c.Controllers.LotsController.Load).
+		Post("/increase", c.Controllers.LotsController.Increase).
 		Get("/:id", c.Controllers.LotsController.GetLot).
 		Patch("/open/:id", c.Controllers.LotsController.OpenLot).
 		Patch("/close/:id", c.Controllers.LotsController.CloseLot)
