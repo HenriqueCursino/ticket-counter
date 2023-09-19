@@ -17,7 +17,7 @@ type Lot struct {
 	Number    int    `json:"number" redis:"number"`
 }
 
-func FromLoadLotRequest(lotReq requests.LoadLot) (*Lot, error) {
+func FromLoadLotRequest(lotReq requests.LoadLotRequest) (*Lot, error) {
 	marshal, err := json.Marshal(lotReq)
 	if err != nil {
 		return nil, err
