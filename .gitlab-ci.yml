@@ -62,7 +62,7 @@ build:
     - go mod vendor
     - go mod tidy
     - go mod verify
-    - env GOOS=linux GOARCH=arm64 go build -mod=vendor
+    - env GOOS=linux GOARCH=arm64 go build -mod=vendor ./app/cmd/main_app.go
   artifacts:
     paths:
       - vendor/
