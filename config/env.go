@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"log"
+	"os"
 	"ticket-counter/support/env"
 )
 
@@ -26,6 +27,10 @@ func SetEnv(c *Container) {
 	c.Env = new(Env)
 	c.Env.setDefaults()
 	err := env.Load(c.Env)
+	if err := env.Load(c.Env); err != nil {
+		c.Env.LoadByEnvName()
+	}
+
 	if err != nil {
 		log.Printf("error trying to set environment")
 	}
@@ -33,4 +38,13 @@ func SetEnv(c *Container) {
 
 func (e *Env) ServerAddr() string {
 	return fmt.Sprintf(":%s", e.ServerPort)
+}
+
+func (e *Env) LoadByEnvName() {
+	e.LogLevel = os.Getenv("LOG_LEVEL")
+	e.RedisCluster = os.Getenv("REDIS_CLUSTER")
+	e.RedisHost = os.Getenv("REDIS_HOST")
+	e.RedisPort = os.Getenv("REDIS_PORT")
+	e.ServerPort = os.Getenv("SERVER_PORT")
+	e.RedisSSL = os.Getenv("REDIS_SSL")
 }
