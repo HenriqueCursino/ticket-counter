@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"ticket-counter/support/env"
 )
 
 type Env struct {
@@ -24,7 +25,9 @@ func (e *Env) setDefaults() {
 func SetEnv(c *Container) {
 	c.Env = new(Env)
 	c.Env.setDefaults()
-	c.Env.LoadByEnvName()
+	if err := env.Load(c.Env); err != nil {
+		c.Env.LoadByEnvName()
+	}
 }
 
 func (e *Env) ServerAddr() string {
@@ -32,7 +35,6 @@ func (e *Env) ServerAddr() string {
 }
 
 func (e *Env) LoadByEnvName() {
-
 	e.LogLevel = os.Getenv("LOG_LEVEL")
 	e.RedisCluster = os.Getenv("REDIS_CLUSTER")
 	e.RedisHost = os.Getenv("REDIS_HOST")

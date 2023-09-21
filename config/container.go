@@ -1,8 +1,9 @@
 package config
 
 import (
-	"github.com/gofiber/fiber/v2"
 	"log"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 type Container struct {
@@ -15,8 +16,9 @@ type Container struct {
 func NewContainer() *Container {
 	log.Printf("starting container")
 	c := new(Container)
-	c.Controllers = NewControllers()
-	SetFiber(c)
 	SetEnv(c)
+	SetFiber(c)
+
+	c.Controllers = NewControllers()
 	return c
 }
