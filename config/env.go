@@ -16,7 +16,7 @@ type Env struct {
 }
 
 func (e *Env) setDefaults() {
-	e.ServerPort = "8080"
+	e.ServerPort = "80"
 	e.LogLevel = "error"
 	e.RedisHost = "localhost"
 	e.RedisPort = "6379"
