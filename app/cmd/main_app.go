@@ -6,11 +6,13 @@ import (
 	"ticket-counter/app/api"
 	"ticket-counter/app/handlers/processes"
 	"ticket-counter/config"
+
+	"github.com/joho/godotenv"
 )
 
 func main() {
 	log.Printf("starting application")
-	// godotenv.Load(".env")
+	godotenv.Load(".env")
 
 	c := config.NewContainer()
 	api.Start(c)
