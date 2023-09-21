@@ -3,7 +3,6 @@ package db
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"time"
 
@@ -104,10 +103,8 @@ func (c *redisClientWrapper) SetNX(key string, value interface{}, expiration tim
 }
 
 func (c *redisClientWrapper) HMValues(key string, model interface{}) error {
-	fmt.Println("here")
 	client := c.client.HGetAll(c.ctx, key)
 	result, err := client.Result()
-	fmt.Println(result, err)
 	if err != nil {
 		return err
 	}
