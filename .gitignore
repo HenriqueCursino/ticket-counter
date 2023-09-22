@@ -1,0 +1,6 @@
+.env
+vendor
+.idea
+.docker
+.vscode
+__debug_bin

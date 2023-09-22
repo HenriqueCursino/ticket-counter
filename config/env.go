@@ -2,7 +2,7 @@ package config
 
 import (
 	"fmt"
-	"log"
+	"os"
 	"ticket-counter/support/env"
 )
 
@@ -16,7 +16,7 @@ type Env struct {
 }
 
 func (e *Env) setDefaults() {
-	e.ServerPort = "8080"
+	e.ServerPort = "80"
 	e.LogLevel = "error"
 	e.RedisHost = "localhost"
 	e.RedisPort = "6379"
@@ -25,12 +25,20 @@ func (e *Env) setDefaults() {
 func SetEnv(c *Container) {
 	c.Env = new(Env)
 	c.Env.setDefaults()
-	err := env.Load(c.Env)
-	if err != nil {
-		log.Printf("error trying to set environment")
+	if err := env.Load(c.Env); err != nil {
+		c.Env.LoadByEnvName()
 	}
 }
 
 func (e *Env) ServerAddr() string {
 	return fmt.Sprintf(":%s", e.ServerPort)
+}
+
+func (e *Env) LoadByEnvName() {
+	e.LogLevel = os.Getenv("LOG_LEVEL")
+	e.RedisCluster = os.Getenv("REDIS_CLUSTER")
+	e.RedisHost = os.Getenv("REDIS_HOST")
+	e.RedisPort = os.Getenv("REDIS_PORT")
+	e.ServerPort = os.Getenv("SERVER_PORT")
+	e.RedisSSL = os.Getenv("REDIS_SSL")
 }

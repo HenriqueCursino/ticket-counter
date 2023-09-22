@@ -67,7 +67,7 @@ func (l *lotService) Increase(key string, byQtd int64) error {
 }
 
 func (l *lotService) Get(key string) (*model.Lot, error) {
-	log.Printf("trying to find lot %s", key)
+	log.Printf("trying to find lot:  %s", key)
 	var lot model.Lot
 	err := l.redisClient.HMValues(key, &lot)
 	return &lot, err

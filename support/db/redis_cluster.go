@@ -3,9 +3,10 @@ package db
 import (
 	"context"
 	"errors"
-	"github.com/redis/go-redis/v9"
 	"math"
 	"time"
+
+	"github.com/redis/go-redis/v9"
 )
 
 type redisClusterClientWrapper struct {
@@ -37,13 +38,17 @@ func (c *redisClusterClientWrapper) Get(key string) (string, error) {
 }
 
 func (c *redisClusterClientWrapper) HMValues(key string, model interface{}) error {
-
-	err := c.client.HGetAll(c.ctx, key).Scan(model)
+	client := c.client.HGetAll(c.ctx, key)
+	result, err := client.Result()
 	if err != nil {
 		return err
 	}
 
-	return nil
+	if len(result) == 0 {
+		return errors.New("Not found by key")
+	}
+
+	return client.Scan(model)
 }
 
 func (c *redisClusterClientWrapper) Toggle(key, field string, value bool) error {

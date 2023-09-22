@@ -2,10 +2,11 @@ package support
 
 import (
 	"crypto/tls"
-	"github.com/redis/go-redis/v9"
 	"os"
 	"strings"
 	"ticket-counter/support/db"
+
+	"github.com/redis/go-redis/v9"
 )
 
 func NewRedisClient() db.RedisClient {

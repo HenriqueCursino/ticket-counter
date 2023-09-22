@@ -1,0 +1,145 @@
+image: docker:19.03.12
+
+variables:
+  PACKAGE_PATH: /go/src/gitlab.com/go-api
+  AWS_DEFAULT_REGION: sa-east-1
+  APP_NAME: sms
+  DOCKER_TLS_CERTDIR: ""
+
+services:
+  - docker:19.03.12-dind
+
+stages:
+  - test
+  - build
+  - deploy_hml_api
+  - deploy_prod_api
+
+.anchors:
+  - &inject-gopath mkdir -p $(dirname ${PACKAGE_PATH})
+    && ln -s ${CI_PROJECT_DIR} ${PACKAGE_PATH}
+    && cd ${PACKAGE_PATH}
+
+before_script:
+  - export GO111MODULE=on
+
+test:
+  stage: test
+  image: golang:1.20-alpine
+  services:
+    - docker:dind
+  before_script:
+    - export GO111MODULE=on
+    - apk add --no-cache git
+  script:
+    - go mod tidy
+    - go mod vendor
+    - go mod verify
+    - CGO_ENABLED=0 go test ./... -short -coverprofile=coverage-report.out
+    - go tool cover -html=coverage-report.out -o coverage-report.html
+    - go tool cover -func=coverage-report.out
+  artifacts:
+    paths:
+      - vendor/
+      - coverage-report.html
+    expire_in: 1 days
+  coverage: "/\\(statements\\)\\s+\\d+.?\\d+%/"
+  except:
+    - envprod
+    - envstg
+  tags:
+    - aws-runner-ingressos
+  only:
+    - tags
+    - merge_requests
+
+build:
+  stage: build
+  image: golang:1.20-alpine
+  before_script:
+    - apk add --no-cache git
+  script:
+    - go mod vendor
+    - go mod tidy
+    - go mod verify
+    - env GOOS=linux GOARCH=arm64 go build -mod=vendor ./app/cmd/main_app.go
+  artifacts:
+    paths:
+      - vendor/
+    expire_in: 1 hour
+  tags:
+    - aws-runner-ingressos
+  services:
+    - docker:dind
+  except:
+    - envstg
+    - envprod
+  # dependencies:
+  #   - test
+  only:
+    - tags
+    - merge_requests
+
+deploy_hml_api:
+  stage: deploy_hml_api
+  image:
+    name: amazon/aws-cli
+    entrypoint: [""]
+  services:
+    - docker:dind
+  before_script:
+    - amazon-linux-extras install docker
+    - mkdir -vp ~/.docker/cli-plugins/
+    - curl --silent -L "https://github.com/docker/buildx/releases/download/v0.3.0/buildx-v0.3.0.linux-amd64" > ~/.docker/cli-plugins/docker-buildx
+    - chmod a+x ~/.docker/cli-plugins/docker-buildx
+    - docker run --privileged --rm tonistiigi/binfmt --install all
+    - aws --version
+    - docker --version
+  # dependencies:
+  #   - build
+  script:
+    - aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $DOCKER_REGISTRY
+    - docker build -t $DOCKER_REGISTRY/ecr-$APP_NAME:latest -f Dockerfile .
+    - docker push $DOCKER_REGISTRY/ecr-$APP_NAME:latest
+  environment:
+    name: staging
+  only:
+    - merge_requests
+  except:
+    - envstg
+    - envprod
+  tags:
+    - aws-runner-ingressos
+  when: manual
+
+deploy_prod_api:
+  stage: deploy_prod_api
+  image:
+    name: amazon/aws-cli
+    entrypoint: [""]
+  services:
+    - docker:dind
+  before_script:
+    - amazon-linux-extras install docker
+    - mkdir -vp ~/.docker/cli-plugins/
+    - curl --silent -L "https://github.com/docker/buildx/releases/download/v0.3.0/buildx-v0.3.0.linux-amd64" > ~/.docker/cli-plugins/docker-buildx
+    - chmod a+x ~/.docker/cli-plugins/docker-buildx
+    - docker run --privileged --rm tonistiigi/binfmt --install all
+    - aws --version
+    - docker --version
+  # dependencies:
+  #   - build
+  script:
+    - aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $DOCKER_REGISTRY
+    - docker build -t $DOCKER_REGISTRY/ecr-$APP_NAME:latest -f Dockerfile .
+    - docker push $DOCKER_REGISTRY/ecr-$APP_NAME:latest
+  environment:
+    name: production
+  only:
+    - tags
+  except:
+    - envstg
+    - envprod
+  when: manual
+  tags:
+    - aws-runner-ingressos

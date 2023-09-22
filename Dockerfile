@@ -1,25 +1,17 @@
-FROM golang:1.20-alpine3.17 AS build_base
+FROM golang:1.20-alpine3.17
+EXPOSE 80
+ENV PORT 80
+ENV HTTP_PORT 80
+ENV HTTP_ADDRESS 0.0.0.0
+ENV TZ America/Sao_Paulo
 
-WORKDIR /tmp/app
+SHELL ["/bin/sh", "-c"]
 
-RUN apk update && apk add ca-certificates git gcc musl-dev librdkafka-dev pkgconf
+COPY . $GOPATH/api
+WORKDIR $GOPATH/api
+RUN env GOOS=linux GOARCH=amd64 go build -o /go/api/q2-ticket-counter app/cmd/main_app.go
+RUN chmod +x ./q2-ticket-counter
 
-COPY go.mod .
-COPY go.sum .
-
-RUN go mod tidy
-RUN go mod vendor
-
-COPY . .
-
-RUN GOOS=linux GOARCH=amd64 CGO_ENABLED=1 go build -tags musl --ldflags "-extldflags -static" -o ./out/main ./app/cmd/main_app.go
-
-FROM alpine:3.17 
-RUN apk add ca-certificates
-
-ENV TZ=America/Sao_Paulo
-
-COPY --from=build_base /tmp/app/out/main /app/main
-
-RUN chmod +x /app/main
-ENTRYPOINT ["./app/main"]
+COPY ./entrypoint.sh .
+RUN chmod +x ./entrypoint.sh
+CMD ./entrypoint.sh
