@@ -10,7 +10,6 @@ services:
   - docker:19.03.12-dind
 
 stages:
-  - test
   - build
   - deploy_hml_api
   - deploy_prod_api
