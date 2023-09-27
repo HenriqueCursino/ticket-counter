@@ -7,7 +7,6 @@ import (
 	"log"
 	"ticket-counter/app/model"
 	"ticket-counter/support"
-	"ticket-counter/support/concurrent/mutex"
 	"ticket-counter/support/db"
 )
 
@@ -51,17 +50,7 @@ func (l *lotService) Increase(key string, byQtd int64) error {
 	if !l.redisClient.Exists(key) {
 		return errors.New(fmt.Sprintf("lot with id %s doesn't exists", key))
 	}
-	mx := mutex.New(key)
-	if err := mx.Lock(); err != nil {
-		return err
-	}
-	defer func(mx mutex.Mutex) {
-		err := mx.Release()
-		if err != nil {
-			log.Printf("error trying to release lock: %s", err.Error())
-		}
-		log.Printf("[END] Increasing %d to lot %s", byQtd, key)
-	}(mx)
+
 	l.redisClient.Incr(key, AVAILABLE_KEY, byQtd)
 	return nil
 }
