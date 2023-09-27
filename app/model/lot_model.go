@@ -45,7 +45,7 @@ func FromLoadLotRequest(lotReq requests.LoadLotRequest) (*Lot, error) {
 		lot.Available = 0
 	}
 
-	lot.Open = false
+	lot.Open = lotReq.Open
 
 	return lot, nil
 
