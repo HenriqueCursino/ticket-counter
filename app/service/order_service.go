@@ -9,6 +9,8 @@ import (
 )
 
 type OrderService interface {
+	GetOrder(sessionId string) (*requests.Order, error)
+
 	PlaceOrder(order requests.Order) error
 	PayedForOrder(orderId string) error
 	CancelOrder(orderId string) error
@@ -17,6 +19,29 @@ type OrderService interface {
 type orderService struct {
 	counter   CounterService
 	orderRepo model.OrderRepository
+}
+
+func (o *orderService) GetOrder(sessionId string) (*requests.Order, error) {
+	var orderResponse = new(requests.Order)
+	order, err := o.orderRepo.GetOrder(sessionId)
+	if err != nil {
+		return nil, err
+	}
+
+	orderResponse.SessionId = order.Id
+	items, err := o.orderRepo.GetItems(sessionId)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, y := range items {
+		orderResponse.Items = append(orderResponse.Items, requests.Item{
+			LotId:    y.Id,
+			Quantity: y.Quantity,
+		})
+	}
+
+	return orderResponse, nil
 }
 
 func (o *orderService) toModelItem(items []requests.Item, orderId, status string) []model.OrderItem {
@@ -37,7 +62,7 @@ func (o *orderService) toModelItem(items []requests.Item, orderId, status string
 
 func (o *orderService) PlaceOrder(order requests.Order) error {
 
-	log.Printf("placing order %s", order.SessionId)
+	log.Printf("[BEGIN] placing order %s", order.SessionId)
 
 	if o.orderRepo.CheckExists(order.SessionId) {
 		return errors.New("error trying to place order: order already exists")
