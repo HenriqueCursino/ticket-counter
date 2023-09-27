@@ -10,7 +10,8 @@ func RegisterEndpoints(c *config.Container) {
 	v1.Group("/orders").
 		Post("/place", c.Controllers.OrderController.PlaceOrder).
 		Post("/pay/:id", c.Controllers.OrderController.PayForOrder).
-		Delete("/cancel/:id", c.Controllers.OrderController.CancelOrder)
+		Delete("/cancel/:id", c.Controllers.OrderController.CancelOrder).
+		Get("/:id", c.Controllers.OrderController.GetOrder)
 
 	v1.Group("/lots").
 		Post("/load", c.Controllers.LotsController.Load).
