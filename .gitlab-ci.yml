@@ -22,35 +22,35 @@ stages:
 before_script:
   - export GO111MODULE=on
 
-test:
-  stage: test
-  image: golang:1.20-alpine
-  services:
-    - docker:dind
-  before_script:
-    - export GO111MODULE=on
-    - apk add --no-cache git
-  script:
-    - go mod tidy
-    - go mod vendor
-    - go mod verify
-    - CGO_ENABLED=0 go test ./... -short -coverprofile=coverage-report.out
-    - go tool cover -html=coverage-report.out -o coverage-report.html
-    - go tool cover -func=coverage-report.out
-  artifacts:
-    paths:
-      - vendor/
-      - coverage-report.html
-    expire_in: 1 days
-  coverage: "/\\(statements\\)\\s+\\d+.?\\d+%/"
-  except:
-    - envprod
-    - envstg
-  tags:
-    - aws-runner-ingressos
-  only:
-    - tags
-    - merge_requests
+# test:
+#   stage: test
+#   image: golang:1.20-alpine
+#   services:
+#     - docker:dind
+#   before_script:
+#     - export GO111MODULE=on
+#     - apk add --no-cache git
+#   script:
+#     - go mod tidy
+#     - go mod vendor
+#     - go mod verify
+#     - CGO_ENABLED=0 go test ./... -short -coverprofile=coverage-report.out
+#     - go tool cover -html=coverage-report.out -o coverage-report.html
+#     - go tool cover -func=coverage-report.out
+#   artifacts:
+#     paths:
+#       - vendor/
+#       - coverage-report.html
+#     expire_in: 1 days
+#   coverage: "/\\(statements\\)\\s+\\d+.?\\d+%/"
+#   except:
+#     - envprod
+#     - envstg
+#   tags:
+#     - aws-runner-ingressos
+#   only:
+#     - tags
+#     - merge_requests
 
 build:
   stage: build

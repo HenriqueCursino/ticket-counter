@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/google/uuid"
 	"log"
+	"math/rand"
 	"strings"
 	support2 "ticket-counter/support"
 	"ticket-counter/support/db"
@@ -48,7 +49,7 @@ func (l *mutex) Lock() error {
 			if !res {
 				log.Printf("could not aquire lock for key %s: tries: %d max tries: %d", key, i, l.maxTries)
 
-				p := time.Duration(time.Duration(i).Milliseconds() * l.drift.Milliseconds())
+				p := time.Duration(time.Duration(rand.Int63n(1000)).Milliseconds() * l.drift.Milliseconds())
 
 				time.Sleep(l.waiting + p)
 				continue
@@ -97,10 +98,10 @@ func createDefaultMutex(key string) *mutex {
 	return &mutex{
 		key:         key,
 		redisClient: support2.NewRedisClient(),
-		expire:      100 * time.Millisecond,
-		drift:       10,
-		waiting:     30 * time.Millisecond,
-		maxTries:    10,
+		expire:      30 * time.Millisecond,
+		drift:       100,
+		waiting:     100 * time.Millisecond,
+		maxTries:    3000,
 	}
 }
 
