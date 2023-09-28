@@ -14,7 +14,7 @@ type LoadLotRequest struct {
 
 type IncreaseLot struct {
 	Id       string `json:"id" validate:"required"`
-	Quantity int64  `json:"quantity" validate:"min=1, required"`
+	Quantity int64  `json:"quantity" validate:"required"`
 }
 
 type Lot struct {
