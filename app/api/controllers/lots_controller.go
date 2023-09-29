@@ -3,13 +3,14 @@ package controllers
 import (
 	"errors"
 	"fmt"
-	"github.com/gofiber/fiber/v2"
 	"log"
 	"net/http"
 	"ticket-counter/app/api/requests"
 	"ticket-counter/app/model"
 	"ticket-counter/app/service"
 	"ticket-counter/support/validator"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 type LotsController interface {
@@ -18,6 +19,7 @@ type LotsController interface {
 	OpenLot(ctx *fiber.Ctx) error
 	CloseLot(ctx *fiber.Ctx) error
 	Increase(ctx *fiber.Ctx) error
+	DeleteLot(ctx *fiber.Ctx) error
 }
 
 type lotsController struct {
@@ -41,6 +43,20 @@ func (l *lotsController) Increase(ctx *fiber.Ctx) error {
 	}
 
 	return HttpResponse(ctx, http.StatusOK, HttpOkMap("ok", req.Id))
+
+}
+
+func (l *lotsController) DeleteLot(ctx *fiber.Ctx) error {
+	id := ctx.Params("id")
+	err := l.lotService.Delete(id)
+	if err != nil {
+		log.Printf("error trying to get lot with id %s: %s. returning not found", id, err.Error())
+
+		return HttpResponse(ctx, http.StatusNotFound, HttpErrorMap(errors.New(fmt.Sprintf("lot %s not found", id))))
+	}
+
+	ctx.Status(http.StatusAccepted)
+	return nil
 
 }
 
