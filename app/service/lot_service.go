@@ -7,7 +7,6 @@ import (
 	"log"
 	"ticket-counter/app/model"
 	"ticket-counter/support"
-	"ticket-counter/support/concurrent/mutex"
 	"ticket-counter/support/db"
 )
 
@@ -17,6 +16,7 @@ type LotService interface {
 	Get(key string) (*model.Lot, error)
 	Open(key string) error
 	Close(key string) error
+	Delete(key string) error
 }
 
 type lotService struct {
@@ -51,17 +51,7 @@ func (l *lotService) Increase(key string, byQtd int64) error {
 	if !l.redisClient.Exists(key) {
 		return errors.New(fmt.Sprintf("lot with id %s doesn't exists", key))
 	}
-	mx := mutex.New(key)
-	if err := mx.Lock(); err != nil {
-		return err
-	}
-	defer func(mx mutex.Mutex) {
-		err := mx.Release()
-		if err != nil {
-			log.Printf("error trying to release lock: %s", err.Error())
-		}
-		log.Printf("[END] Increasing %d to lot %s", byQtd, key)
-	}(mx)
+
 	l.redisClient.Incr(key, AVAILABLE_KEY, byQtd)
 	return nil
 }
@@ -86,6 +76,14 @@ func (l *lotService) Close(key string) error {
 		return errors.New(fmt.Sprintf("lot with id %s doesn't exists", key))
 	}
 	return l.redisClient.Toggle(key, OPENED_CLOSED_KEY, false)
+}
+
+func (l *lotService) Delete(key string) error {
+	if !l.redisClient.Exists(key) {
+		return errors.New(fmt.Sprintf("lot with id %s doesn't exists", key))
+	}
+
+	return l.redisClient.Delete(key)
 }
 
 func NewLotService() (LotService, error) {
