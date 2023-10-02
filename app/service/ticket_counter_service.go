@@ -57,7 +57,7 @@ func (c *counterServiceImpl) Reserve(key string, quantity int64) (int64, error) 
 	log.Printf("trying to reserve %d tickets for lot %s", quantity, key)
 	res := c.redisClient.Incr(key, AVAILABLE_KEY, -1*quantity)
 	c.redisClient.Incr(key, RESERVED_KEY, quantity)
-	if res > 0 {
+	if res >= 0 {
 		log.Printf("%d reserved. Returning quantity: %d", quantity, res)
 		return res, nil
 	} else {
