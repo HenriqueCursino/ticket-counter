@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"ticket-counter/app/model"
 	"ticket-counter/support"
 	"ticket-counter/support/db"
 )
@@ -34,6 +35,7 @@ type CounterService interface {
 	Reserve(key string, quantity int64) (int64, error)
 	Sell(key string, quantity int64) (int64, error)
 	Release(key string, quantity int64) (int64, error)
+	CancelPaid(key string, quantity int64) (int64, error)
 }
 
 type counterServiceImpl struct {
@@ -78,7 +80,7 @@ func (c *counterServiceImpl) Sell(key string, quantity int64) (int64, error) {
 	res := c.redisClient.Incr(key, RESERVED_KEY, -1*quantity)
 	c.redisClient.Incr(key, SOLD_KEY, quantity)
 
-	if res > 0 {
+	if res >= 0 {
 		log.Printf("%d tickets sold for key %s", quantity, key)
 		return res, nil
 	} else {
@@ -90,19 +92,27 @@ func (c *counterServiceImpl) Sell(key string, quantity int64) (int64, error) {
 }
 
 func (c *counterServiceImpl) Release(key string, quantity int64) (int64, error) {
-	log.Printf("[BEGIN] Release(%s, %d)", key, quantity)
-	defer log.Printf("[END] Release(%s, %d)", key, quantity)
+	return c.cancel(key, quantity, model.RESERVED)
+}
+
+func (c *counterServiceImpl) CancelPaid(key string, quantity int64) (int64, error) {
+	return c.cancel(key, quantity, model.SOLD)
+}
+
+func (c *counterServiceImpl) cancel(key string, quantity int64, status string) (int64, error) {
+	log.Printf("[BEGIN] cancel(%s, %d)", key, quantity)
+	defer log.Printf("[END] cancel(%s, %d)", key, quantity)
 	if !c.exists(key) {
 		return ERROR_CONST, errors.New(fmt.Sprintf("counter with key %s does not exists", key))
 	}
 	res := c.redisClient.Incr(key, AVAILABLE_KEY, quantity)
-	v := c.redisClient.Incr(key, RESERVED_KEY, -1*quantity)
+	v := c.redisClient.Incr(key, status, -1*quantity)
 	if v >= 0 {
-		log.Printf("reserved %d tickets for")
+		log.Printf("reserved %d tickets for", quantity)
 		return res, nil
 	} else {
 		c.redisClient.Incr(key, AVAILABLE_KEY, -1*quantity)
-		c.redisClient.Incr(key, RESERVED_KEY, quantity)
+		c.redisClient.Incr(key, status, quantity)
 		return ERROR_CONST, errors.New("error trying to release: not enough tickets reserved in this lot")
 	}
 }

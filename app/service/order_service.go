@@ -210,24 +210,36 @@ func (o *orderService) CancelOrder(orderId string) error {
 	}
 
 	for _, item := range items {
-		if item.Status == model.RESERVED {
-			log.Printf("releasing %d tickets for lot %s", item.Quantity, item.Id)
-			_, errRelease := o.counter.Release(item.Id, int64(item.Quantity))
-			if errRelease != nil {
-				log.Printf("error trying to release %d tickets for %s lot", item.Quantity, item.Id)
-				continue
-			}
+		log.Printf("releasing %d tickets for lot %s", item.Quantity, item.Id)
+		err := o.cancelOrder(item.Id, item.Quantity, item.Status)
+		if err != nil {
+			log.Printf("error trying to release %d tickets for %s lot", item.Quantity, item.Id)
+			continue
+		}
 
-			errUpdate := o.orderRepo.UpdateItemKey(orderId, item.Id, "status", model.CANCELLED)
-			if errUpdate != nil {
-				log.Printf("error trying to update %d tickets for %s lot: status %s", item.Quantity, item.Id, model.CANCELLED)
-				continue
-			}
+		errUpdate := o.orderRepo.UpdateItemKey(orderId, item.Id, "status", model.CANCELLED)
+		if errUpdate != nil {
+			log.Printf("error trying to update %d tickets for %s lot: status %s", item.Quantity, item.Id, model.CANCELLED)
+			continue
 		}
 	}
 	_, errStatusCancelled := o.changeStatusOrder(orderId, model.CANCELLED)
 
 	return errStatusCancelled
+}
+
+func (o *orderService) cancelOrder(lotId string, quantity int, status string) error {
+	if status == model.RESERVED {
+		_, err := o.counter.Release(lotId, int64(quantity))
+		return err
+	}
+
+	if status == model.SOLD {
+		_, err := o.counter.CancelPaid(lotId, int64(quantity))
+		return err
+	}
+
+	return errors.New("not found valid status to cancel")
 }
 
 func NewOrderService() OrderService {
@@ -236,6 +248,7 @@ func NewOrderService() OrderService {
 		log.Printf("error creating counter service: %s", err.Error())
 		return nil
 	}
+
 	return &orderService{
 		counter:   service,
 		orderRepo: model.NewOrderRepository(),
