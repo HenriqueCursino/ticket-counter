@@ -19,12 +19,10 @@ func ServerListen(c *config.Container) {
 	if err := c.Fiber.Listen(c.Env.ServerAddr()); err != nil {
 		log.Printf("error creating listener for server: %s: %s ", c.Env.ServerAddr(), err.Error())
 	}
-
 }
 
 func StopServer(c *config.Container) {
 	if err := c.Fiber.Shutdown(); err != nil {
 		log.Printf("error shuting down server: %s", err)
 	}
-
 }
