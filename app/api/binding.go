@@ -1,14 +1,17 @@
 package api
 
 import (
-	"github.com/gofiber/fiber/v2/middleware/logger"
-	"github.com/gofiber/fiber/v2/middleware/recover"
 	"log"
 	"ticket-counter/config"
+
+	"github.com/gofiber/fiber/v2/middleware/logger"
+	"github.com/gofiber/fiber/v2/middleware/recover"
+	fibertracer "gopkg.in/DataDog/dd-trace-go.v1/contrib/gofiber/fiber.v2"
 )
 
 func Bind(c *config.Container) {
 	c.Fiber.Use(logger.New())
+	c.Fiber.Use(fibertracer.Middleware())
 	c.Fiber.Use(recover.New())
 }
 
