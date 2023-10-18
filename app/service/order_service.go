@@ -230,13 +230,19 @@ func (o *orderService) CancelOrder(orderId string) error {
 
 func (o *orderService) cancelOrder(lotId string, quantity int, status string) error {
 	if status == model.RESERVED {
-		_, err := o.counter.Release(lotId, int64(quantity))
-		return err
+		if _, err := o.counter.Release(lotId, int64(quantity)); err != nil {
+			return err
+		}
+
+		return o.orderRepo.Delete(lotId)
 	}
 
 	if status == model.SOLD {
-		_, err := o.counter.CancelPaid(lotId, int64(quantity))
-		return err
+		if _, err := o.counter.CancelPaid(lotId, int64(quantity)); err != nil {
+			return err
+		}
+
+		return o.orderRepo.Delete(lotId)
 	}
 
 	return errors.New("not found valid status to cancel")
