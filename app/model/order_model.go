@@ -54,6 +54,7 @@ type OrderRepository interface {
 	UpdateItemKey(orderId, itemId, key string, value interface{}) error
 	UpdateOrderKey(orderId, key string, value interface{}) (bool, error)
 	CheckExists(orderId string) bool
+	Delete(orderId string) error
 }
 
 type orderRepository struct {
@@ -173,6 +174,10 @@ func (o *orderRepository) UpdateItemKey(orderId, itemId, key string, value inter
 
 func (o *orderRepository) CheckExists(key string) bool {
 	return o.client.Exists(key)
+}
+
+func (o *orderRepository) Delete(orderId string) error {
+	return o.client.Delete(orderId)
 }
 
 func NewOrderRepository() OrderRepository {
