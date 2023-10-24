@@ -13,11 +13,13 @@ type Env struct {
 	RedisCluster string `mapstructure:"REDIS_CLUSTER"`
 	ServerPort   string `mapstructure:"SERVER_PORT" validate:"numeric"`
 	LogLevel     string `mapstructure:"LOG_LEVEL"`
+	MODE         string `mapstructure:"MODE"`
 }
 
 func (e *Env) setDefaults() {
 	e.ServerPort = "80"
 	e.LogLevel = "error"
+	e.MODE = "development"
 	e.RedisHost = "localhost"
 	e.RedisPort = "6379"
 }
