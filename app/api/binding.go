@@ -26,7 +26,7 @@ func LogRequest(log sLogger.LogEngine) fiber.Handler {
 
 		log.Info("incoming request",
 			sLogger.String("clientIp", c.IP()),
-			sLogger.String("url", c.BaseURL()),
+			sLogger.String("url", c.OriginalURL()),
 			sLogger.BytesString("body", c.Body()),
 		)
 
