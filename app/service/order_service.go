@@ -193,20 +193,16 @@ func (o *orderService) PayedForOrder(orderId string) error {
 func (o *orderService) CancelOrder(orderId string) error {
 	log.Printf("[BEGIN] canceling order %s", orderId)
 
-	if !o.orderRepo.CheckExistsItem(orderId) {
+	items, errOrderItems := o.orderRepo.GetItems(orderId)
+	if errOrderItems != nil {
 		log.Printf("error trying to cancel an order: order with id %s doesn't exists", orderId)
-		return errors.New(fmt.Sprintf("error trying to cancel an order: order with id %s doesn't exists", orderId))
+		return errOrderItems
 	}
 
 	log.Printf("setting status to CANCELLED")
 	_, err := o.changeStatusOrder(orderId, model.CANCELLING)
 	if err != nil {
 		return err
-	}
-
-	items, errOrderItems := o.orderRepo.GetItems(orderId)
-	if errOrderItems != nil {
-		return errOrderItems
 	}
 
 	for _, item := range items {

@@ -1,6 +1,8 @@
 package model
 
 import (
+	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"ticket-counter/support"
@@ -143,6 +145,10 @@ func (o *orderRepository) GetItems(orderId string) ([]OrderItem, error) {
 			return nil, err
 		}
 		resp = append(resp, m)
+	}
+
+	if len(resp) == 0 {
+		return nil, errors.New(fmt.Sprintf("order not exists %s", orderId))
 	}
 
 	return resp, nil
