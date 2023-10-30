@@ -50,11 +50,12 @@ type OrderRepository interface {
 	Save(order Order, items []OrderItem) error
 	GetItems(orderId string) ([]OrderItem, error)
 	GetOrder(orderId string) (*Order, error)
-	GetItem(orderId, itemId string) (*OrderItem, error)
 	UpdateItemKey(orderId, itemId, key string, value interface{}) error
 	UpdateOrderKey(orderId, key string, value interface{}) (bool, error)
 	CheckExists(orderId string) bool
 	Delete(orderId string) error
+	DeleteOrder(orderId string) error
+	CheckExistsItem(key string) bool
 }
 
 type orderRepository struct {
@@ -157,16 +158,6 @@ func (o *orderRepository) GetOrder(orderId string) (*Order, error) {
 	return &order, nil
 }
 
-func (o *orderRepository) GetItem(orderId, itemId string) (*OrderItem, error) {
-	var m OrderItem
-	err := o.client.HMValues(o.getItemKey(orderId, itemId), &m)
-	if err != nil {
-		log.Printf("error trying to get Item %s/%s: %s", orderId, itemId, err.Error())
-		return nil, err
-	}
-	return &m, nil
-}
-
 func (o *orderRepository) UpdateItemKey(orderId, itemId, key string, value interface{}) error {
 	_, err := o.client.SetKey(o.getItemKey(orderId, itemId), key, value)
 	return err
@@ -176,8 +167,17 @@ func (o *orderRepository) CheckExists(key string) bool {
 	return o.client.Exists(key)
 }
 
+func (o *orderRepository) CheckExistsItem(key string) bool {
+	orderItem, err := o.GetItems(key)
+	return err == nil && len(orderItem) > 0
+}
+
 func (o *orderRepository) Delete(orderId string) error {
 	return o.client.Delete(orderId)
+}
+
+func (o *orderRepository) DeleteOrder(orderId string) error {
+	return o.client.Delete(o.getOrderItemKey(orderId))
 }
 
 func NewOrderRepository() OrderRepository {

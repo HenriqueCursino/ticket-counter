@@ -193,7 +193,7 @@ func (o *orderService) PayedForOrder(orderId string) error {
 func (o *orderService) CancelOrder(orderId string) error {
 	log.Printf("[BEGIN] canceling order %s", orderId)
 
-	if !o.orderRepo.CheckExists(orderId) {
+	if !o.orderRepo.CheckExistsItem(orderId) {
 		log.Printf("error trying to cancel an order: order with id %s doesn't exists", orderId)
 		return errors.New(fmt.Sprintf("error trying to cancel an order: order with id %s doesn't exists", orderId))
 	}
@@ -210,6 +210,11 @@ func (o *orderService) CancelOrder(orderId string) error {
 	}
 
 	for _, item := range items {
+		if item.Status == model.CANCELLED {
+			log.Printf("this item is already cancelled %s %s", item.OrderId, item.Id)
+			continue
+		}
+
 		log.Printf("releasing %d tickets for lot %s", item.Quantity, item.Id)
 		err := o.cancelOrder(item.Id, item.Quantity, item.Status)
 		if err != nil {
@@ -224,20 +229,22 @@ func (o *orderService) CancelOrder(orderId string) error {
 		}
 	}
 
+	if err = o.orderRepo.DeleteOrder(orderId); err != nil {
+		return err
+	}
+
 	return o.orderRepo.Delete(orderId)
 }
 
 func (o *orderService) cancelOrder(orderId string, quantity int, status string) error {
 	if status == model.RESERVED {
-		if _, err := o.counter.Release(orderId, int64(quantity)); err != nil {
-			return err
-		}
+		_, err := o.counter.Release(orderId, int64(quantity))
+		return err
 	}
 
 	if status == model.SOLD {
-		if _, err := o.counter.CancelPaid(orderId, int64(quantity)); err != nil {
-			return err
-		}
+		_, err := o.counter.CancelPaid(orderId, int64(quantity))
+		return err
 	}
 
 	return errors.New("not found valid status to cancel")
