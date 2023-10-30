@@ -54,9 +54,11 @@ before_script:
 
 build:
   stage: build
-  image: golang:1.20-alpine
+  image: golang:1.19-alpine
   before_script:
+    - export GOPRIVATE=gitlab.com/quero2ingressos
     - apk add --no-cache git
+    - git config --global url.https://$GITLAB_USER:$GITLAB_TOKEN@gitlab.com.insteadOf https://gitlab.com
   script:
     - go mod vendor
     - go mod tidy
