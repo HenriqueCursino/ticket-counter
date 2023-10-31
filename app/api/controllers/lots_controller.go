@@ -3,7 +3,6 @@ package controllers
 import (
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"ticket-counter/app/api/requests"
 	"ticket-counter/app/model"
@@ -50,8 +49,6 @@ func (l *lotsController) DeleteLot(ctx *fiber.Ctx) error {
 	id := ctx.Params("id")
 	err := l.lotService.Delete(id)
 	if err != nil {
-		log.Printf("error trying to get lot with id %s: %s. returning not found", id, err.Error())
-
 		return HttpResponse(ctx, http.StatusNotFound, HttpErrorMap(errors.New(fmt.Sprintf("lot %s not found", id))))
 	}
 
@@ -64,7 +61,6 @@ func (l *lotsController) Load(ctx *fiber.Ctx) error {
 	var req requests.LoadLotRequest
 
 	errReq := ctx.BodyParser(&req)
-	log.Printf("received request with id %s and %d quantity to load lot", req.Id, req.Quantity)
 	if errReq != nil {
 		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(errReq))
 	}
@@ -73,7 +69,6 @@ func (l *lotsController) Load(ctx *fiber.Ctx) error {
 		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(errValidation))
 	}
 
-	log.Printf("loading request into model...")
 	lotModel, errConverse := model.FromLoadLotRequest(req)
 	if errConverse != nil {
 		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(errConverse))
@@ -95,7 +90,6 @@ func (l *lotsController) GetLot(ctx *fiber.Ctx) error {
 	id := ctx.Params("id")
 	lot, errGet := l.lotService.Get(id)
 	if errGet != nil {
-		log.Printf("error trying to get lot with id %s: %s. returning not found", id, errGet.Error())
 		return HttpResponse(ctx, http.StatusNotFound, HttpErrorMap(errors.New(fmt.Sprintf("lot %s not found", id))))
 	}
 	return HttpResponse(ctx, http.StatusOK, lot)
@@ -125,7 +119,6 @@ func (l *lotsController) CloseLot(ctx *fiber.Ctx) error {
 func NewLotsController() LotsController {
 	counterService, err := service.NewLotService()
 	if err != nil {
-		log.Printf("error creating counter service for lots controller: %s", err.Error())
 		return nil
 	}
 	return &lotsController{lotService: counterService}

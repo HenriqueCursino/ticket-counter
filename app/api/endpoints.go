@@ -1,8 +1,12 @@
 package api
 
-import "ticket-counter/config"
+import (
+	"ticket-counter/config"
 
-func RegisterEndpoints(c *config.Container) {
+	sLogger "gitlab.com/quero2ingressos/services/ingressostools/common/logger"
+)
+
+func RegisterEndpoints(c *config.Container, log sLogger.LogEngine) {
 
 	v1 := c.Fiber.Group("/v1")
 	v1.Group("/health").Get("/", c.Controllers.Health)
@@ -20,4 +24,5 @@ func RegisterEndpoints(c *config.Container) {
 		Get("/:id", c.Controllers.LotsController.GetLot).
 		Patch("/open/:id", c.Controllers.LotsController.OpenLot).
 		Patch("/close/:id", c.Controllers.LotsController.CloseLot)
+
 }
