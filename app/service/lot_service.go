@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"ticket-counter/app/model"
 	"ticket-counter/support"
 	"ticket-counter/support/db"
@@ -26,11 +25,9 @@ type lotService struct {
 
 func (l *lotService) Load(lot model.Lot) error {
 	if l.redisClient.Exists(lot.Id) {
-		log.Printf("error trying to load lot information: %s lot exists", lot.Id)
 		return errors.New(fmt.Sprintf("error trying to load lot data for lot %s: lot exists", lot.Id))
 	}
 
-	log.Printf("Loading lot %s with %d", lot.Id, lot.Available)
 	err := l.redisClient.HMSet(lot.Id, map[string]interface{}{
 		ID:                lot.Id,
 		AVAILABLE_KEY:     lot.Available,
@@ -47,7 +44,6 @@ func (l *lotService) Load(lot model.Lot) error {
 }
 
 func (l *lotService) Increase(key string, byQtd int64) error {
-	log.Printf("[BEGIN] Increasing %d to lot %s", byQtd, key)
 	if !l.redisClient.Exists(key) {
 		return errors.New(fmt.Sprintf("lot with id %s doesn't exists", key))
 	}
@@ -57,7 +53,6 @@ func (l *lotService) Increase(key string, byQtd int64) error {
 }
 
 func (l *lotService) Get(key string) (*model.Lot, error) {
-	log.Printf("trying to find lot:  %s", key)
 	var lot model.Lot
 	err := l.redisClient.HMValues(key, &lot)
 	return &lot, err

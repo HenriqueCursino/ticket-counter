@@ -3,7 +3,6 @@ package model
 import (
 	"errors"
 	"fmt"
-	"log"
 	"strings"
 	"ticket-counter/support"
 	"ticket-counter/support/db"
@@ -69,7 +68,6 @@ func (o *orderRepository) UpdateOrderKey(orderId, key string, value interface{})
 }
 
 func (o *orderRepository) persist(order Order) error {
-	log.Printf("persisting order with id %s", order.Id)
 	return o.client.HMSet(order.Id, map[string]interface{}{
 		ORDER_ID:        order.Id,
 		ORDER_TIMESTAMP: order.Timestamp,
@@ -96,14 +94,12 @@ func (o *orderRepository) persistItems(orderId string, items []OrderItem) error 
 			ORDER_ITEM_STATUS:   val.Status,
 		})
 		if err != nil {
-			log.Printf("error trying to persist items %s: %s", val.Id, err.Error())
 			return err
 		}
 	}
-	log.Printf("saving keyspace")
+
 	err := o.client.HMSet(key, keySpace)
 	if err != nil {
-		log.Printf("error trying to persist keyspace: %s", err.Error())
 		return err
 	}
 
@@ -115,14 +111,12 @@ func (o *orderRepository) getItemKey(orderId, itemId string) string {
 }
 
 func (o *orderRepository) Save(order Order, items []OrderItem) error {
-	log.Printf("saving order %s", order.Id)
 	err := o.persist(order)
 	if err != nil {
 		return err
 	}
 	errPersistItems := o.persistItems(order.Id, items)
 	if errPersistItems != nil {
-		log.Printf("error persisting items: %s", errPersistItems.Error())
 		return errPersistItems
 	}
 
@@ -141,7 +135,6 @@ func (o *orderRepository) GetItems(orderId string) ([]OrderItem, error) {
 		var m OrderItem
 		err := o.client.HMValues(v, &m)
 		if err != nil {
-			log.Printf("error trying to get items: %s", err)
 			return nil, err
 		}
 		resp = append(resp, m)

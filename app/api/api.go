@@ -14,6 +14,7 @@ func Start(c *config.Container) {
 	}
 
 	Bind(c, engineLog)
-	RegisterEndpoints(c)
+	RegisterEndpoints(c, engineLog)
+
 	go ServerListen(c)
 }

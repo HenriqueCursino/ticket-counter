@@ -3,7 +3,6 @@ package service
 import (
 	"errors"
 	"fmt"
-	"log"
 	"ticket-counter/app/api/requests"
 	"ticket-counter/app/model"
 )
@@ -61,11 +60,8 @@ func (o *orderService) toModelItem(items []requests.Item, orderId, status string
 }
 
 func (o *orderService) PlaceOrder(order requests.Order) error {
-
-	log.Printf("[BEGIN] placing order %s", order.SessionId)
-
 	if o.orderRepo.CheckExists(order.SessionId) {
-		return errors.New("error trying to place order: order already exists")
+		return errors.New(fmt.Sprintf("error trying to place order: order already exists: %s", order.SessionId))
 	}
 
 	m := model.Order{
@@ -75,22 +71,18 @@ func (o *orderService) PlaceOrder(order requests.Order) error {
 	}
 
 	if err := o.orderRepo.Save(m, o.toModelItem(order.Items, m.Id, m.Status)); err != nil {
-		log.Printf("error tryng to persist order: %s with %d items", m.Id, len(order.Items))
 		return err
 	}
 
-	log.Printf("trying to reserve tickets...")
 	items, errGetItems := o.orderRepo.GetItems(order.SessionId)
 	if errGetItems != nil {
 		return errGetItems
 	}
 	for _, item := range items {
-		log.Printf("reserving %d tickets from lot %s for order %s", item.Quantity, item.Id, item.OrderId)
 		_, err := o.counter.Reserve(item.Id, int64(item.Quantity))
 		if err != nil {
 			errUpate := o.orderRepo.UpdateItemKey(item.OrderId, item.Id, model.ORDER_ITEM_STATUS, model.NOT_AVAILABLE)
 			if errUpate != nil {
-				log.Printf("error updating status to %s for item %s and order %s", model.NOT_AVAILABLE, item.Id, item.OrderId)
 				continue
 			}
 		} else {
@@ -101,7 +93,6 @@ func (o *orderService) PlaceOrder(order requests.Order) error {
 		}
 	}
 	if val, errCheck := o.check(order.SessionId); errCheck != nil {
-		log.Printf("error reserving tickets for order %s", order.SessionId)
 		return errCheck
 	} else if val {
 		_, err := o.changeStatusOrder(order.SessionId, model.AWAITING_PAYMENT)
@@ -131,7 +122,6 @@ func (o *orderService) check(orderId string) (bool, error) {
 
 	for _, item := range items {
 		if item.Status != model.RESERVED {
-			log.Printf("item check not in status RESERVED: %s status found", item.Status)
 			return false, errors.New(fmt.Sprintf("order with id %s: item: %s failed reserving", orderId, item.Id))
 		}
 	}
@@ -139,28 +129,22 @@ func (o *orderService) check(orderId string) (bool, error) {
 }
 
 func (o *orderService) PayedForOrder(orderId string) error {
-	log.Printf("[BEGIN] paid order %s", orderId)
 
 	if !o.orderRepo.CheckExists(orderId) {
-		log.Printf("error while paying for an order: order with id %s doesn't exists", orderId)
 		return errors.New(fmt.Sprintf("error while paying for an order: order with id %s doesn't exists", orderId))
 	}
 
 	order, errGetOrder := o.orderRepo.GetOrder(orderId)
 	if errGetOrder != nil {
-		log.Printf("error trying to get order %s: %s", orderId, errGetOrder.Error())
 		return errGetOrder
 	}
 
 	if order.Status == model.AWAITING_PAYMENT {
-		log.Printf("setting status to PAID")
 		_, err := o.orderRepo.UpdateOrderKey(orderId, "status", model.PAID)
 		if err != nil {
-			log.Printf("error trying to set status to %s for order %s", model.PAID, orderId)
 			return err
 		}
 	} else {
-		log.Printf("order %s is not in %s status: %s status is not valid for payment", orderId, model.AWAITING_PAYMENT, order.Status)
 		return errors.New(fmt.Sprintf("order %s is not in %s status: %s status is not valid for payment", orderId, model.AWAITING_PAYMENT, order.Status))
 	}
 
@@ -171,15 +155,12 @@ func (o *orderService) PayedForOrder(orderId string) error {
 
 	for _, item := range items {
 		if item.Status == model.RESERVED {
-			log.Printf("selling %d tickets for lot %s", item.Quantity, item.Id)
 			_, errRelease := o.counter.Sell(item.Id, int64(item.Quantity))
 			if errRelease != nil {
-				log.Printf("error trying to release %d tickets for %s lot", item.Quantity, item.Id)
 				continue
 			}
 			errUpdate := o.orderRepo.UpdateItemKey(orderId, item.Id, "status", model.SOLD)
 			if errUpdate != nil {
-				log.Printf("error trying to update %d tickets for %s lot: status %s", item.Quantity, item.Id, model.SOLD)
 				continue
 			}
 		}
@@ -191,15 +172,12 @@ func (o *orderService) PayedForOrder(orderId string) error {
 }
 
 func (o *orderService) CancelOrder(orderId string) error {
-	log.Printf("[BEGIN] canceling order %s", orderId)
 
 	items, errOrderItems := o.orderRepo.GetItems(orderId)
 	if errOrderItems != nil {
-		log.Printf("error trying to cancel an order: order with id %s doesn't exists", orderId)
 		return errOrderItems
 	}
 
-	log.Printf("setting status to CANCELLED")
 	_, err := o.changeStatusOrder(orderId, model.CANCELLING)
 	if err != nil {
 		return err
@@ -207,20 +185,16 @@ func (o *orderService) CancelOrder(orderId string) error {
 
 	for _, item := range items {
 		if item.Status == model.CANCELLED {
-			log.Printf("this item is already cancelled %s %s", item.OrderId, item.Id)
 			continue
 		}
 
-		log.Printf("releasing %d tickets for lot %s", item.Quantity, item.Id)
 		err := o.cancelOrder(item.Id, item.Quantity, item.Status)
 		if err != nil {
-			log.Printf("error trying to release %d tickets for %s lot", item.Quantity, item.Id)
 			continue
 		}
 
 		errUpdate := o.orderRepo.UpdateItemKey(orderId, item.Id, "status", model.CANCELLED)
 		if errUpdate != nil {
-			log.Printf("error trying to update %d tickets for %s lot: status %s", item.Quantity, item.Id, model.CANCELLED)
 			continue
 		}
 	}
@@ -249,7 +223,6 @@ func (o *orderService) cancelOrder(orderId string, quantity int, status string) 
 func NewOrderService() OrderService {
 	service, err := NewTicketCounterService()
 	if err != nil {
-		log.Printf("error creating counter service: %s", err.Error())
 		return nil
 	}
 
