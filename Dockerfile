@@ -1,4 +1,4 @@
-FROM golang:1.19-alpine
+FROM golang:1.21-alpine
 EXPOSE 80
 ENV PORT 80
 ENV HTTP_PORT 80
