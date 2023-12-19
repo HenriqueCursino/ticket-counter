@@ -1,31 +1,37 @@
-image: docker:19.03.12
+image: docker:20.10.16
 
 variables:
   PACKAGE_PATH: /go/src/gitlab.com/go-api
   AWS_DEFAULT_REGION: sa-east-1
   APP_NAME: sms
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_DRIVER: overlay2
   DOCKER_TLS_CERTDIR: ""
 
-services:
-  - docker:19.03.12-dind
-
-stages:
-  - test
-  - build
-  - deploy_hml_api
-  - deploy_prod_api
+cache:
+  key: ${CI_COMMIT_REF_SLUG}
 
 .anchors:
   - &inject-gopath mkdir -p $(dirname ${PACKAGE_PATH})
     && ln -s ${CI_PROJECT_DIR} ${PACKAGE_PATH}
     && cd ${PACKAGE_PATH}
 
+services:
+  - docker:20.10.16-dind
+
+stages:
+  - test
+  - build
+  - analyze
+  - deploy_hml_api
+  - deploy_prod_api
+
 before_script:
   - export GO111MODULE=on
 
 test:
   stage: test
-  image: golang:1.20-alpine
+  image: golang:1.21-alpine
   services:
     - docker:dind
   before_script:
@@ -48,7 +54,7 @@ test:
     - envprod
     - envstg
   tags:
-    - aws-runner-ingressos
+    - ingressos-gitlab-runner
   only:
     - tags
     - merge_requests
@@ -70,7 +76,7 @@ build:
       - vendor/
     expire_in: 1 hour
   tags:
-    - aws-runner-ingressos
+    - ingressos-gitlab-runner
   services:
     - docker:dind
   except:
@@ -81,6 +87,28 @@ build:
   only:
     - tags
     - merge_requests
+
+analyze:sonar:
+  stage: analyze
+  image:
+    name: sonarsource/sonar-scanner-cli:4.5
+    entrypoint: [""]
+  variables:
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+    GIT_DEPTH: 0
+  cache:
+    key: "${CI_JOB_NAME}"
+    paths:
+      - .sonar/cache
+  script:
+    - sonar-scanner
+  when: manual
+  only:
+    - main
+    - tags
+    - merge_requests
+  tags:
+    - ingressos-gitlab-runner
 
 deploy_hml_api:
   stage: deploy_hml_api
@@ -111,7 +139,7 @@ deploy_hml_api:
     - envstg
     - envprod
   tags:
-    - aws-runner-ingressos
+    - ingressos-gitlab-runner
   when: manual
 
 deploy_prod_api:
@@ -144,4 +172,4 @@ deploy_prod_api:
     - envprod
   when: manual
   tags:
-    - aws-runner-ingressos
+    - ingressos-gitlab-runner
