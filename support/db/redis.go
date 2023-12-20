@@ -33,4 +33,5 @@ type RedisClient interface {
 	SetKey(key, field string, value interface{}) (bool, error)
 
 	SetNX(key string, value interface{}, expiration time.Duration) (bool, error)
+	Expire(key string, ttlMinutes time.Duration) (bool, error)
 }

@@ -7,10 +7,11 @@ import (
 	"ticket-counter/app/model"
 	"ticket-counter/support"
 	"ticket-counter/support/db"
+	"time"
 )
 
 type LotService interface {
-	Load(lot model.Lot) error
+	Load(lot model.Lot, ttlMinutes int) error
 	Increase(key string, byQtd int64) error
 	Get(key string) (*model.Lot, error)
 	Open(key string) error
@@ -23,9 +24,9 @@ type lotService struct {
 	ctx         context.Context
 }
 
-func (l *lotService) Load(lot model.Lot) error {
+func (l *lotService) Load(lot model.Lot, ttlMinutes int) error {
 	if l.redisClient.Exists(lot.Id) {
-		return errors.New(fmt.Sprintf("error trying to load lot data for lot %s: lot exists", lot.Id))
+		return fmt.Errorf("error trying to load lot data for lot %s: lot exists", lot.Id)
 	}
 
 	err := l.redisClient.HMSet(lot.Id, map[string]interface{}{
@@ -39,6 +40,14 @@ func (l *lotService) Load(lot model.Lot) error {
 		TICKET_ID_KEY:     lot.TicketId,
 		NUMBER_KEY:        lot.Number,
 	})
+
+	if err != nil {
+		return err
+	}
+
+	if ttlMinutes > 0 {
+		_, err = l.redisClient.Expire(lot.Id, time.Duration(ttlMinutes) * time.Minute)
+	}
 
 	return err
 }
