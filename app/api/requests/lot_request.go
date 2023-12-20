@@ -10,7 +10,7 @@ type LoadLotRequest struct {
 	TicketId  string `json:"ticketId" validate:"required"`
 	Number    int64  `json:"number" validate:"min=0,required"`
 	Open      bool   `json:"open"`
-	TTL       int64  `json:"expirationMinutes" validate:"min=0,required"`
+	TTL       int64  `json:"expirationMinutes" validate:"min=0"`
 }
 
 type IncreaseLot struct {
