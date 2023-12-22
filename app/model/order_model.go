@@ -6,6 +6,7 @@ import (
 	"strings"
 	"ticket-counter/support"
 	"ticket-counter/support/db"
+	"time"
 )
 
 const (
@@ -48,7 +49,7 @@ type OrderItem struct {
 }
 
 type OrderRepository interface {
-	Save(order Order, items []OrderItem) error
+	Save(order Order, items []OrderItem, expirationTimeInMinutes int) error
 	GetItems(orderId string) ([]OrderItem, error)
 	GetOrder(orderId string) (*Order, error)
 	UpdateItemKey(orderId, itemId, key string, value interface{}) error
@@ -67,21 +68,29 @@ func (o *orderRepository) UpdateOrderKey(orderId, key string, value interface{})
 	return o.client.SetKey(orderId, key, value)
 }
 
-func (o *orderRepository) persist(order Order) error {
-	return o.client.HMSet(order.Id, map[string]interface{}{
+func (o *orderRepository) persist(order Order, expirationTime int) error {
+	err := o.client.HMSet(order.Id, map[string]interface{}{
 		ORDER_ID:        order.Id,
 		ORDER_TIMESTAMP: order.Timestamp,
 		ORDER_STATUS:    order.Status,
 	})
 
+	if err != nil {
+		return err
+	}
+
+	if expirationTime > 0 {
+		_, err = o.client.Expire(order.Id, time.Duration(expirationTime) * time.Minute)
+	}
+
+	return err
 }
 
 func (o *orderRepository) getOrderItemKey(orderId string) string {
 	return strings.Join([]string{"items", orderId}, "-")
 }
 
-func (o *orderRepository) persistItems(orderId string, items []OrderItem) error {
-
+func (o *orderRepository) persistItems(orderId string, items []OrderItem, expirationTime int) error {
 	keySpace := map[string]interface{}{}
 	key := o.getOrderItemKey(orderId)
 	for _, val := range items {
@@ -103,6 +112,19 @@ func (o *orderRepository) persistItems(orderId string, items []OrderItem) error 
 		return err
 	}
 
+	if expirationTime > 0 {
+		expiration := time.Duration(expirationTime) * time.Minute
+		if _, err = o.client.Expire(key, expiration); err != nil {
+			return err
+		}
+
+		for _, val := range items {
+			if _, err := o.client.Expire(keySpace[val.Id].(string), expiration); err != nil {
+				return err
+			}
+		}
+	}
+
 	return nil
 }
 
@@ -110,12 +132,12 @@ func (o *orderRepository) getItemKey(orderId, itemId string) string {
 	return strings.Join([]string{orderId, itemId}, "-")
 }
 
-func (o *orderRepository) Save(order Order, items []OrderItem) error {
-	err := o.persist(order)
+func (o *orderRepository) Save(order Order, items []OrderItem, expirationTimeInMinutes int) error {
+	err := o.persist(order, expirationTimeInMinutes)
 	if err != nil {
 		return err
 	}
-	errPersistItems := o.persistItems(order.Id, items)
+	errPersistItems := o.persistItems(order.Id, items, expirationTimeInMinutes)
 	if errPersistItems != nil {
 		return errPersistItems
 	}

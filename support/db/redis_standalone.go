@@ -21,6 +21,10 @@ func (c *redisClientWrapper) HMGet(key, field string) (interface{}, error) {
 	}
 }
 
+func (c *redisClientWrapper) Expire(key string, ttlMinutes time.Duration) (bool, error) {
+	return c.client.Expire(c.ctx, key, ttlMinutes).Result()
+}
+
 func (c *redisClientWrapper) SScan(key string, cursor uint64, match string, count int64) ([]string, uint64, error) {
 
 	return c.client.SScan(c.ctx, key, cursor, match, count).Result()

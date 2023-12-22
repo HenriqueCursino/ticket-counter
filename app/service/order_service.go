@@ -70,7 +70,7 @@ func (o *orderService) PlaceOrder(order requests.Order) error {
 		Status:    model.CHECKING_AVAILABILITY,
 	}
 
-	if err := o.orderRepo.Save(m, o.toModelItem(order.Items, m.Id, m.Status)); err != nil {
+	if err := o.orderRepo.Save(m, o.toModelItem(order.Items, m.Id, m.Status), int(order.TTL)); err != nil {
 		return err
 	}
 

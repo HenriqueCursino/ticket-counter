@@ -74,7 +74,7 @@ func (l *lotsController) Load(ctx *fiber.Ctx) error {
 		return HttpResponse(ctx, http.StatusBadRequest, HttpErrorMap(errConverse))
 	}
 
-	err := l.lotService.Load(*lotModel)
+	err := l.lotService.Load(*lotModel, int(req.TTL))
 	if err != nil {
 		return HttpResponse(ctx, http.StatusPreconditionFailed, HttpErrorMap(err))
 	}

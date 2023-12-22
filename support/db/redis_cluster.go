@@ -14,6 +14,10 @@ type redisClusterClientWrapper struct {
 	ctx    context.Context
 }
 
+func (c *redisClusterClientWrapper) Expire(key string, ttlMinutes time.Duration) (bool, error) {
+	return c.client.Expire(c.ctx, key, ttlMinutes).Result()
+}
+
 func (c *redisClusterClientWrapper) SetKey(key, field string, value interface{}) (bool, error) {
 	return c.client.HMSet(c.ctx, key, field, value).Result()
 }
